@@ -5,6 +5,7 @@ import {insetChecks} from './frame/insets.js'
 import {openingChecks} from './frame/opening.js'
 import {routeChecks} from './frame/routes.js'
 import {summaryChecks} from './frame/summary.js'
+import {stageFrameChecks} from './frame/stage-frame.js'
 
 export const frameChecks: Pick<
   Checks,
@@ -15,7 +16,8 @@ export const frameChecks: Pick<
   | 'relationships'
   | 'content-top'
   | 'stage-insets'
+  | 'stage-frame'
   | 'opens-fitted'
   | 'identifiers'
   | 'link-routes'
-> = {...contentChecks, ...insetChecks, ...summaryChecks, ...openingChecks, ...routeChecks}
+> = {...contentChecks, ...insetChecks, ...summaryChecks, ...openingChecks, ...routeChecks, ...stageFrameChecks}
