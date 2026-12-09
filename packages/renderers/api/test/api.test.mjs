@@ -23,6 +23,9 @@ import {signatureLayout, signatureSegments, signatureTokens} from '../node_modul
 import {fieldIsCode} from '../node_modules/.cache/test/signature-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
+import {packageName} from '../node_modules/.cache/test/names.js'
+import {sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
+import {startCut} from '../node_modules/.cache/test/start-cut.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
 
@@ -392,7 +395,10 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   // Past them, rows are compact, and a nested name is its qualified name alone.
   const long = render(props(await comparison(schema(30), schema(31)), {diff: true}))
   assert.match(long, /<div class="api-declarations" data-status-column="" data-density="compact">/u)
-  assert.match(rowsOf(long)['Pet field3'], /title="Pet\.field3"[^>]*>Pet\.field3<\/button><\/span><\/div>/u)
+  assert.match(
+    rowsOf(long)['Pet field3'],
+    /title="Pet\.field3"[^>]*><span class="api-start-cut" data-full="Pet\.field3">Pet\.field3<\/span><\/button><\/span><\/div>/u,
+  )
   assert.doesNotMatch(long, /class="semantic-id"/u)
   // An extraction's list is compact alike.
   assert.match(render(props(extractionModel(schema(31)), {comparing: false, highlighting: 0})), /data-density="compact"/u)
@@ -400,8 +406,8 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   const renamed = schema(31)
   renamed.entities[0] = {...renamed.entities[0], label: 'Animal'}
   const panes = await comparison(schema(31), renamed)
-  assert.match(rowsOf(render(props(panes, {progress: 0})))['Pet field3'], />Pet\.field3<\/button>/u)
-  assert.match(rowsOf(render(props(panes, {progress: 1})))['Pet field3'], />Animal\.field3<\/button>/u)
+  assert.match(rowsOf(render(props(panes, {progress: 0})))['Pet field3'], />Pet\.field3<\/span><\/button>/u)
+  assert.match(rowsOf(render(props(panes, {progress: 1})))['Pet field3'], />Animal\.field3<\/span><\/button>/u)
 })
 
 test('a label that spells its container path is not prefixed with it again', () => {
@@ -555,6 +561,54 @@ test('declarations sharing a name in either revision are told apart in both', ()
     ['a', 'b', 'c'].map(id => mixed.before.get(id)),
     ['p · use(Handle)', 'p · use(Token)', 'q · use(Handle)'],
   )
+})
+
+test('a compact name is named from its package down, and cut at its start so its end stays', () => {
+  const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to})
+  const pkg = path => ({
+    ...declaration(path, `package ${path}`, 'package'),
+    label: path,
+    data: {signature: `package ${path}`, contract: {declaration: 'package'}},
+  })
+  const extraction = {
+    ...api([
+      pkg('github.com/traefik/traefik/v3/pkg/config/dynamic'),
+      {...declaration('RequestMirror', 'type RequestMirror struct'), label: 'RequestMirror'},
+      {...declaration('DeepCopyInto', 'func (in *RequestMirror) DeepCopyInto(out *RequestMirror)'), label: 'DeepCopyInto'},
+      {...declaration('Job', 'interface Job'), label: 'Job'},
+      {...declaration('Job.run', 'run(): void'), label: 'run'},
+    ]),
+    relationships: [
+      contains('github.com/traefik/traefik/v3/pkg/config/dynamic', 'RequestMirror'),
+      contains('RequestMirror', 'DeepCopyInto'),
+      contains('Job', 'Job.run'),
+    ],
+  }
+  const full = comparisonNames({before: extraction, after: extraction})
+  const relative = comparisonNames({before: extraction, after: extraction}, true)
+  assert.equal(full.after.get('DeepCopyInto'), 'github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto')
+  assert.equal(relative.after.get('DeepCopyInto'), 'dynamic.RequestMirror.DeepCopyInto')
+  // The package row itself, and declarations in no package, are named as before.
+  assert.equal(relative.after.get('github.com/traefik/traefik/v3/pkg/config/dynamic'), 'github.com/traefik/traefik/v3/pkg/config/dynamic')
+  assert.equal(relative.after.get('Job.run'), 'Job.run')
+  assert.equal(packageName('github.com/traefik/traefik/v3'), 'traefik')
+  assert.equal(packageName('throttle'), 'throttle')
+  assert.equal(startCut('dynamic.RequestMirror.DeepCopyInto', 20), '…Mirror.DeepCopyInto')
+  assert.equal(startCut('dynamic.RequestMirror.DeepCopyInto', 40), 'dynamic.RequestMirror.DeepCopyInto')
+  assert.equal(startCut('dynamic.RequestMirror.DeepCopyInto', undefined), 'dynamic.RequestMirror.DeepCopyInto')
+})
+
+test('a path prefix every route shares is shown once, on whole segments', () => {
+  const route = label => ({...declaration(label, label, 'route'), label})
+  const forem = [route('GET (/locale/:locale)/articles'), route('POST (/locale/:locale)/articles'), route('GET (/locale/:locale)')]
+  assert.equal(sharedRoutePrefix(forem), '(/locale/:locale)')
+  assert.equal(withoutRoutePrefix('GET (/locale/:locale)/articles', '(/locale/:locale)'), 'GET /articles')
+  assert.equal(withoutRoutePrefix('GET (/locale/:locale)', '(/locale/:locale)'), 'GET /')
+  // Never part of a segment, and never when a route isn't a verb and a path, or one route doesn't share it.
+  assert.equal(sharedRoutePrefix([route('GET /users'), route('GET /user_sessions')]), undefined)
+  assert.equal(sharedRoutePrefix([route('GET /admin/a'), {...route('x'), label: 'scope admin'}]), undefined)
+  assert.equal(sharedRoutePrefix([route('GET /admin/a'), route('GET /b')]), undefined)
+  assert.equal(withoutRoutePrefix('GET /b', '/admin'), 'GET /b')
 })
 
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {

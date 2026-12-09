@@ -98,6 +98,22 @@
   min-height: 0;
   flex: 0 1 auto;
 }
+/*
+ * A compact row's name, cut at its start to the room it has (`StartCut`). Its box is as wide as the whole name, drawn
+ * invisibly at no height, so the name column sizes as it would for the whole name and the room doesn't shrink with
+ * the cut.
+ */
+.api-start-cut {
+  display: block;
+  white-space: nowrap;
+}
+.api-start-cut::after {
+  content: attr(data-full);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 /* A renamed declaration's previous label gives up its room (down to a letter and the arrow) before the current name does. */
 .api-declaration-head .api-previous-label {
   display: flex;
