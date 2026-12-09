@@ -1,10 +1,10 @@
 import {useMemo} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
-import {changeMark, classifyChange, describeChange, type StatusPart} from '@githubnext/projections-renderer-kit'
+import {changeMark, classifyChange, describeChange, unionFormMark, type StatusPart} from '@githubnext/projections-renderer-kit'
 import {CardChangeMarks, cardCornerRadius, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {ChangeStatus} from '@githubnext/projections-schemas'
 import {activate} from './card.js'
-import {markVisible} from './constants.js'
+import {listingUnionForm, markVisible} from './constants.js'
 import {DependencyLine} from './diff-lines.js'
 import type {DiDiff, DiDiffUnit, DiListing} from './diff-model.js'
 import {diMetrics, halfWidth, rightX, textX} from './geometry.js'
@@ -211,6 +211,7 @@ export function ListingDiffCard({
         const named = marked ? implementation : undefined
         return {
           text,
+          dy: 0,
           names: shownRevisions(text.names, 'both'),
           struck: rowStatus === 'removed',
           entry,
@@ -300,6 +301,7 @@ function drawnRow(row: DiRowFrame, emphasize: (change: {status: ChangeStatus}, i
   const emphasis = rowEmphasis(row.status, {id: row.stepRow, implementationId: row.implementationStepRow}, emphasize, implementation)
   return {
     text: row.text,
+    dy: row.dy,
     names: shownRevisions(row.text.names, row.entry === row.row.before ? 'before' : 'after'),
     struck: row.status === 'removed' && emphasis.implementation > markVisible,
     statusParts: rowChangeParts(row.row, implementation),
@@ -359,6 +361,7 @@ export function ListingCard({
       data-entity-id={frame.id}
       data-projections-unit=""
       className={`di-card di-listing${holdsChanges ? ' pk-holds-changes' : ''}`}
+      {...unionFormMark(listingUnionForm)}
     >
       <Surface top={top} height={frame.height} clipId={clipId} />
       <CardChangeMarks

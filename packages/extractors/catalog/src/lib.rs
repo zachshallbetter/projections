@@ -25,6 +25,8 @@ type Collect = fn(&Context) -> Result<Value>;
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
+    // A registration is `<service>:registration:<binding>[#n]`, not its position, which is its link's `ordinal`.
+    ("dotnet-di", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -413,6 +415,7 @@ mod tests {
             assert!(version.parse::<u32>().is_ok_and(|number| number > 1), "{id}: {version}");
         }
         assert_eq!(identity_version("cargo-dependencies"), "2");
+        assert_eq!(identity_version("dotnet-di"), "2");
         assert_eq!(identity_version("workspace-dependencies"), "1");
     }
 
