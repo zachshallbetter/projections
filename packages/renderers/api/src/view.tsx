@@ -42,10 +42,11 @@ export const apiControls = [
 /** A section's title, with the path prefix its routes share when its compact rows leave it out: `Routes under /api`. */
 function sectionTitle(title: string, prefix: string | undefined): ReactNode {
   if (prefix === undefined) return title
+  // The group gives a text title its tooltip; this one gives its own, so a prefix the band cuts stays readable.
   return (
-    <>
+    <span title={`${title} under ${prefix}`}>
       {title} under <Identifier>{prefix}</Identifier>
-    </>
+    </span>
   )
 }
 

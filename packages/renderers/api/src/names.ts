@@ -301,14 +301,16 @@ function spelledNames(extraction: Extraction, relative = false): {names: Map<str
       chain.unshift(labels.get(up) ?? up)
       root = up
     }
-    if (relative && root !== id && packages.has(root)) chain[0] = packageName(chain[0] ?? '')
     let [name, outer] = ['', '']
     for (const inner of chain) {
       if (name === '') name = inner
       else name = spellsPath(inner, outer) ? name.slice(0, name.length - outer.length) + inner : `${name}.${inner}`
       outer = inner
     }
-    names.set(id, name)
+    // Relative to its package, the name starts with the package's own name, however its labels spell the path.
+    const [rootLabel = ''] = chain
+    const shortened = relative && root !== id && packages.has(root) && name.startsWith(rootLabel)
+    names.set(id, shortened ? `${packageName(rootLabel)}${name.slice(rootLabel.length)}` : name)
   }
   return {names, parent}
 }

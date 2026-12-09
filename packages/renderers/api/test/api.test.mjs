@@ -593,6 +593,18 @@ test('a compact name is named from its package down, and cut at its start so its
   // The package row itself, and declarations in no package, are named as before.
   assert.equal(relative.after.get('github.com/traefik/traefik/v3/pkg/config/dynamic'), 'github.com/traefik/traefik/v3/pkg/config/dynamic')
   assert.equal(relative.after.get('Job.run'), 'Job.run')
+  // A label already spelling its package's path is named from the package's own name too.
+  const qualified = {
+    ...api([
+      pkg('example.com/project/dynamic'),
+      {...declaration('Mirror', 'type RequestMirror struct'), label: 'example.com/project/dynamic.RequestMirror'},
+      {...declaration('Mirror.DeepCopy', 'func DeepCopy()'), label: 'DeepCopy'},
+    ]),
+    relationships: [contains('example.com/project/dynamic', 'Mirror'), contains('Mirror', 'Mirror.DeepCopy')],
+  }
+  const spelled = comparisonNames({before: qualified, after: qualified}, true)
+  assert.equal(spelled.after.get('Mirror'), 'dynamic.RequestMirror')
+  assert.equal(spelled.after.get('Mirror.DeepCopy'), 'dynamic.RequestMirror.DeepCopy')
   assert.equal(packageName('github.com/traefik/traefik/v3'), 'traefik')
   assert.equal(packageName('throttle'), 'throttle')
   assert.equal(startCut('dynamic.RequestMirror.DeepCopyInto', 20), '…Mirror.DeepCopyInto')
