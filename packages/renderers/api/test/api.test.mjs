@@ -609,6 +609,9 @@ test('a path prefix every route shares is shown once, on whole segments', () => 
   assert.equal(sharedRoutePrefix([route('GET /admin/a'), {...route('x'), label: 'scope admin'}]), undefined)
   assert.equal(sharedRoutePrefix([route('GET /admin/a'), route('GET /b')]), undefined)
   assert.equal(withoutRoutePrefix('GET /b', '/admin'), 'GET /b')
+  // A required prefix that is a route's whole path is that route, not a prefix: `GET /pets` would read `GET /`.
+  assert.equal(sharedRoutePrefix([route('GET /pets'), route('GET /pets/{petId}')]), undefined)
+  assert.equal(sharedRoutePrefix([route('GET /pets/{petId}'), route('GET /pets/{petId}/photo')]), '/pets')
 })
 
 test('an unchanged row in the diff is drawn exactly as an unchanged comparison draws it', async () => {

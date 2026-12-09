@@ -34,3 +34,11 @@ export const tokenBudget = 250_000
 
 /** The most times a readable ID is percent-decoded: an ID nests others, each encoded once more than the one around it. */
 export const mostIdDecodings = 8
+
+// start-cut.tsx
+
+/**
+ * How much wider than its box, in CSS pixels, text may measure and still fit it: a box as wide as its text, as the name
+ * column is for its longest name, measures a fraction of a pixel narrower or wider than the text it was sized from.
+ */
+export const startCutTolerance = 0.5

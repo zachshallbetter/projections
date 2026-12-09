@@ -1,5 +1,6 @@
 // A long name cut at its start, so its end, where names differ, stays in view: `…RequestMirror.DeepCopyInto`.
 import {useLayoutEffect, useRef, useState} from 'react'
+import {startCutTolerance} from './constants.js'
 
 /** What stands for the characters a cut leaves out. */
 export const ELLIPSIS = '…'
@@ -24,7 +25,7 @@ function roomOf(element: HTMLElement): number | undefined {
   const drawn = range.getBoundingClientRect().width
   const count = Array.from(element.textContent || '').length
   if (!count || !drawn) return undefined
-  return Math.floor(element.getBoundingClientRect().width / (drawn / count))
+  return Math.floor((element.getBoundingClientRect().width + startCutTolerance) / (drawn / count))
 }
 
 /**
