@@ -37,3 +37,33 @@ export const listingUnionForm =
  * in at its new place over the last `fade`. It is never drawn while it passes the rows between, so none overlaps it.
  */
 export const reorderShares = {fade: 0.2}
+
+/**
+ * Units a composition has, of both revisions together, above which it groups them by module and folds every unchanged
+ * module into one card (`foldModules`, deck decision 2026-12-08-large-di-legibility): 150 cards is about a screen of
+ * them at the kit's opening floor, where a layered drawing still reads as a picture rather than a wall.
+ */
+export const diFoldThreshold = 150
+
+/**
+ * Cards a composition grouped by module draws at most (`foldModules`): when the units near its changes are more, a large
+ * refactor, no fold makes it a picture to read at a glance, and its arrows between modules, each routed round the
+ * frames it passes, would cost far more than the layered composition's, so it is drawn as before, capped (`diCap`).
+ * The threshold's size, about a screen of cards at the kit's opening floor.
+ */
+export const diGroupLimit = diFoldThreshold
+
+/** The prefix of a folded module's card ID, which no extraction's entity ID has (it isn't a `kind:` ID). */
+export const diFoldPrefix = 'fold:'
+
+/**
+ * A module's frame around its cards, in card units: `pad` from the cards to its edge on every side but the top, where
+ * its label's band is `header` tall; modules are `gap` apart, room for the arrows that run between them.
+ */
+export const moduleFrameMetrics = {pad: 16, header: 32, gap: 48}
+
+/**
+ * The shape modules are packed into (`layoutDiGroups`), width over height: a little wider than tall, as a screen and
+ * the image `--png` draws are, so a container of many modules is a block of them rather than a column or a strip.
+ */
+export const moduleShelfAspect = 1.6

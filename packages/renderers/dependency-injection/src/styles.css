@@ -224,3 +224,24 @@
 .di-listing:has(.di-zone-contract:focus-visible) .di-tint-contract {
   fill: var(--pk-part-tint);
 }
+/* A large container's modules (src/module-cards.tsx): an open module's frame is a dotted outline, as the kit's compound
+   boundaries are, and a folded module's card stands on a stack, the registrations it holds. */
+.di-module-frame {
+  fill: none;
+  stroke: var(--divider);
+  stroke-width: var(--stroke);
+  stroke-dasharray: 1.5 3;
+  stroke-linecap: round;
+  rx: var(--projections-radius-lg);
+}
+.di-module-label[role='button'] {
+  cursor: pointer;
+}
+.di-fold-stack {
+  fill: var(--recessed);
+  stroke: var(--border);
+  stroke-width: var(--stroke);
+}
+.di-fold-count {
+  fill: var(--muted);
+}

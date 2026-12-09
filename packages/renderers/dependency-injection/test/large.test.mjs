@@ -116,7 +116,14 @@ test('a container of thousands of registrations lays out, routes and draws only 
   )
   const elapsed = performance.now() - started
   assert.equal(html.match(/data-unit-id="/gu)?.length, diUnitLimit)
-  assert.match(html, new RegExp(`Showing ${diUnitLimit} of ${union.total.toLocaleString('en-US')} registrations, changes first`, 'u'))
+  // A folded module's card stands for each of its units: the notice counts them (`DiUnion.represented`).
+  assert.match(
+    html,
+    new RegExp(
+      `Showing ${union.represented.toLocaleString('en-US')} of ${union.total.toLocaleString('en-US')} registrations, changes first`,
+      'u',
+    ),
+  )
   assert.ok(elapsed < 60_000, `drawn in ${Math.round(elapsed)} ms`)
 })
 

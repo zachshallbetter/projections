@@ -6,7 +6,7 @@ import {diCardText, inlineChange} from './diff-text.js'
 import {entryLifetime, facetNouns, lifetimeLabel, linkKind, unitFacets, type DiFacetChange, type DiLinkKind} from './facets.js'
 import type {DiUnit} from './model.js'
 import type {DiLinkFrame} from './transition.js'
-import {diUnion} from './union.js'
+import {diUnion, type DiUnion} from './union.js'
 import {
   implementationChange,
   listsRegistrations,
@@ -125,6 +125,11 @@ export interface DiDiff {
   total: number
   /** How many changed units are left out (`diCap`). */
   changesLeftOut: number
+  /** How many units the cards drawn stand for, a folded module's card all of its units (`DiUnion.represented`). */
+  represented: number
+  /** Each folded module's card, by its ID, and each open module's units drawn (`foldModules`). */
+  folds: DiUnion['folds']
+  groups: DiUnion['groups']
   links: DiLinkFrame[]
   runtimeResolution: boolean
   aliases: boolean
@@ -142,8 +147,13 @@ export interface DiDiff {
  * so nothing overlaps. A rewired link is drawn twice: its old route removed, its new
  * one added.
  */
-export function createDiDiff(model: ComparisonModel<DependencyInjectionExtraction>): DiDiff {
-  const {before, after, ids, total, changesLeftOut, positions, statuses, links, oneSided, entityRows} = diUnion(model)
+export function createDiDiff(
+  model: ComparisonModel<DependencyInjectionExtraction>,
+  /** The folded modules the person opened, by their cards' IDs (`foldModules`). */
+  open: ReadonlySet<string> = new Set(),
+): DiDiff {
+  const union = diUnion(model, undefined, undefined, open)
+  const {before, after, ids, total, changesLeftOut, positions, statuses, links, oneSided, entityRows} = union
   // The links one revision alone has, by the unit they leave: what each card lists it gained or lost.
   const rewired = new Map<string, typeof oneSided>()
   for (const item of oneSided) rewired.set(item.link.from, [...(rewired.get(item.link.from) ?? []), item])
@@ -243,6 +253,9 @@ export function createDiDiff(model: ComparisonModel<DependencyInjectionExtractio
     units: placed,
     total,
     changesLeftOut,
+    represented: union.represented,
+    folds: union.folds,
+    groups: union.groups,
     links: frames,
     runtimeResolution: frames.some(link => link.resolution),
     aliases: frames.some(link => link.alias),

@@ -1,4 +1,7 @@
 import {useId, useMemo, useRef, useState, type CSSProperties} from 'react'
+import {FoldCard, ModuleFrames} from './module-cards.js'
+import {moduleFrames} from './module-frames.js'
+import {openedModules, useOpenModules} from './open-modules.js'
 import {
   cardBorderOutset,
   cardFooterHeight,
@@ -425,7 +428,8 @@ function DiffCard(props: Parameters<typeof OneRegistrationDiffCard>[0]) {
  * link shows both.
  */
 export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, reportLegend, onAction}: RendererProps<typeof accepts>) {
-  const diff = useMemo(() => createDiDiff(model), [model])
+  const {open, openFold, foldAgain} = useOpenModules(model)
+  const diff = useMemo(() => createDiDiff(model, open), [model, open])
   const legend = useMemo(() => diLegend(diff.runtimeResolution, diff.aliases), [diff.runtimeResolution, diff.aliases])
   useLegend(reportLegend, legend)
   const markerId = useId().replaceAll(':', '')
@@ -449,8 +453,9 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   const ringed = [hoveredId, selectedId]
   ringed.push(...units.filter(unit => ringed.some(id => id !== null && unitParts(unit.unit).includes(id))).map(unit => unit.id))
   const selectedUnits = new Set(units.filter(unit => selectedId !== null && unitParts(unit.unit).includes(selectedId)).map(unit => unit.id))
+  const frames = useMemo(() => moduleFrames(diff.groups, boxes, openedModules(diff.groups, open)), [diff, boxes, open])
   const bounds = useMemo(() => {
-    const all = [...boxes.values()]
+    const all = [...boxes.values(), ...frames]
     if (!all.length) return {x: 0, y: 0, width: 960, height: 420}
     const x = Math.min(...all.map(box => box.x)) - 28
     const y = Math.min(...all.map(box => box.y)) - 28
@@ -460,7 +465,7 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
       width: Math.max(...all.map(box => box.x + box.width)) + 28 - x,
       height: Math.max(...all.map(box => box.y + box.height)) + 28 - y,
     }
-  }, [boxes])
+  }, [boxes, frames])
   // Opens fitted, everything in view, unless that would draw its text below the kit's opening floor: then it opens at
   // the floor on its top row's leftmost card (from the layout alone, never the frame's momentary size) and scrolls.
   const floor = useOpeningFloor(scroller, diff)
@@ -476,7 +481,7 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
 
   return (
     <div className="di-view" data-diff="">
-      <CapNotice drawn={diff.units.length} total={diff.total} changesLeftOut={diff.changesLeftOut} />
+      <CapNotice drawn={diff.represented} total={diff.total} changesLeftOut={diff.changesLeftOut} />
       <div
         className="di-scroll pk-dot-grid"
         ref={scroller}
@@ -495,19 +500,25 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
           data-scale={scale}
           style={{width: bounds.width * scale, height: bounds.height * scale, visibility: scale ? undefined : 'hidden'}}
         >
-          {units.map((unit, index) => (
-            <DiffCard
-              key={unit.id}
-              unit={unit}
-              diff={diff}
-              emphasis={emphasis}
-              selectedId={selectedId}
-              onSelect={onSelect}
-              clipId={`${markerId}-card-${index}`}
-              inset={emphasisInset(borders)}
-              fillInset={emphasisInset(borders) + borders.strong / 2}
-            />
-          ))}
+          <ModuleFrames frames={frames} onFold={foldAgain} />
+          {units.map((unit, index) => {
+            const fold = diff.folds.get(unit.id)
+            return fold ? (
+              <FoldCard key={unit.id} unit={unit} fold={fold} onOpen={openFold} />
+            ) : (
+              <DiffCard
+                key={unit.id}
+                unit={unit}
+                diff={diff}
+                emphasis={emphasis}
+                selectedId={selectedId}
+                onSelect={onSelect}
+                clipId={`${markerId}-card-${index}`}
+                inset={emphasisInset(borders)}
+                fillInset={emphasisInset(borders) + borders.strong / 2}
+              />
+            )
+          })}
           {links.map(link => (
             <LinkView
               key={link.key}

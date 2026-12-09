@@ -56,6 +56,9 @@ import {
 import {DiffView, unitStatusParts} from './diff.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import {unitFacets} from './facets.js'
+import {FoldCard, ModuleFrames} from './module-cards.js'
+import {transitionFraming} from './transition-framing.js'
+import {useOpenModules} from './open-modules.js'
 import {ListingCard} from './listing-card.js'
 import type {accepts} from './accepts.js'
 
@@ -403,7 +406,8 @@ function TransitionView({
   reportLegend,
   onAction,
 }: RendererProps<typeof accepts>) {
-  const transition = useMemo(() => createDiTransition(model, schedule, diCardHeight(comparing)), [model, schedule, comparing])
+  const {open, openFold, foldAgain} = useOpenModules(model)
+  const transition = useMemo(() => createDiTransition(model, schedule, diCardHeight(comparing), open), [model, schedule, comparing, open])
   const legend = useMemo(
     () => diLegend(transition.runtimeResolution, transition.aliases),
     [transition.runtimeResolution, transition.aliases],
@@ -444,17 +448,8 @@ function TransitionView({
     frame.units.filter(unit => selectedId !== null && unitParts(unit.unit).includes(selectedId)).map(unit => unit.id),
   )
 
-  // Framing covers both endpoints, so the composition never zooms while scrubbing.
-  const bounds = useMemo(() => {
-    const points = transition.endpoints.units
-    if (!points.length) return {x: 0, y: 0, width: 960, height: 420}
-    const xs = points.map(unit => unit.x)
-    const tops = points.map(unit => unit.y - transition.height / 2)
-    const x = Math.min(...xs) - halfWidth - 28
-    const y = Math.min(...tops) - 28
-    const bottom = Math.max(...points.map((unit, index) => (tops[index] ?? 0) + unit.height)) + 28
-    return {x, y, width: Math.max(...xs) + halfWidth + 28 - x, height: bottom - y}
-  }, [transition])
+  // Framing covers both endpoints, so the composition never zooms nor its modules' frames resize while scrubbing.
+  const {frames, bounds} = useMemo(() => transitionFraming(transition, open), [transition, open])
 
   // Fills the frame and opens with the whole composition fitted, centred and never magnified, unless that would draw
   // its text below the kit's opening floor: then it opens at the floor, on its root, and scrolls. Zoom enlarges it,
@@ -515,20 +510,26 @@ function TransitionView({
             data-scale={scale}
             style={{width: bounds.width * scale, height: bounds.height * scale, visibility: scale ? undefined : 'hidden'}}
           >
-            {units.map((unit, index) => (
-              <Card
-                key={unit.id}
-                frame={unit}
-                height={transition.height}
-                selectedId={selectedId}
-                onSelect={onSelect}
-                clipId={`${markerId}-card-${index}`}
-                inset={emphasisInset(borders)}
-                tintInset={emphasisInset(borders) + borders.strong / 2}
-                emphasis={emphasize(unit, transition.stepRow(unit.id))}
-                emphasize={emphasize}
-              />
-            ))}
+            <ModuleFrames frames={frames} onFold={foldAgain} />
+            {units.map((unit, index) => {
+              const fold = transition.folds.get(unit.id)
+              return fold ? (
+                <FoldCard key={unit.id} unit={unit} fold={fold} onOpen={openFold} />
+              ) : (
+                <Card
+                  key={unit.id}
+                  frame={unit}
+                  height={transition.height}
+                  selectedId={selectedId}
+                  onSelect={onSelect}
+                  clipId={`${markerId}-card-${index}`}
+                  inset={emphasisInset(borders)}
+                  tintInset={emphasisInset(borders) + borders.strong / 2}
+                  emphasis={emphasize(unit, transition.stepRow(unit.id))}
+                  emphasize={emphasize}
+                />
+              )
+            })}
             {links.map(link => (
               <LinkView
                 key={link.key}
