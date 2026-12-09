@@ -141,6 +141,8 @@ function Declaration({
             className="entity-link pk-truncate"
             {...identifier}
             title={qualified ?? entity.label}
+            // A compact name cut at its start is named whole for assistive technology.
+            {...(short === undefined ? {} : {'aria-label': qualified})}
             {...selectControl(selected)}
             onClick={() => onSelect(row.id)}
           >

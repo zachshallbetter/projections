@@ -399,6 +399,8 @@ test('a long list is compact: a nested declaration is named by its qualified nam
     rowsOf(long)['Pet field3'],
     /title="Pet\.field3"[^>]*><span class="api-start-cut" data-full="Pet\.field3">Pet\.field3<\/span><\/button><\/span><\/div>/u,
   )
+  // Its whole name is its accessible name, whatever its cut shows.
+  assert.match(rowsOf(long)['Pet field3'], /<button[^>]*aria-label="Pet\.field3"/u)
   assert.doesNotMatch(long, /class="semantic-id"/u)
   // An extraction's list is compact alike.
   assert.match(render(props(extractionModel(schema(31)), {comparing: false, highlighting: 0})), /data-density="compact"/u)
@@ -609,6 +611,12 @@ test('a path prefix every route shares is shown once, on whole segments', () => 
   assert.equal(sharedRoutePrefix([route('GET /admin/a'), {...route('x'), label: 'scope admin'}]), undefined)
   assert.equal(sharedRoutePrefix([route('GET /admin/a'), route('GET /b')]), undefined)
   assert.equal(withoutRoutePrefix('GET /b', '/admin'), 'GET /b')
+  // Never inside an optional group, and a route is the prefix alone only when it is one optional group.
+  assert.equal(sharedRoutePrefix([route('GET (/locale/:locale)/articles'), route('GET (/locale/:region)/comments')]), undefined)
+  assert.equal(
+    sharedRoutePrefix([route('GET (/locale/:locale)/admin(/:version)'), route('GET (/locale/:locale)/admin(/:version)/users')]),
+    '(/locale/:locale)',
+  )
   // A required prefix that is a route's whole path is that route, not a prefix: `GET /pets` would read `GET /`.
   assert.equal(sharedRoutePrefix([route('GET /pets'), route('GET /pets/{petId}')]), undefined)
   assert.equal(sharedRoutePrefix([route('GET /pets/{petId}'), route('GET /pets/{petId}/photo')]), '/pets')

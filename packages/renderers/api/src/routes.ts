@@ -8,8 +8,9 @@ const ROUTE_LABEL = /^(\S+) ([/(]\S*)$/u
 /**
  * The path prefix all of `routes` share, ending before a `/` each continues with, or none when any route's label
  * isn't a verb and path, there are fewer than two, or they share nothing but the root. Each route must go on past it
- * (`/pets` isn't shared by `GET /pets` and `GET /pets/{id}`, or one would read `GET /`), except past an optional group
- * (`(/locale/:locale)`), which a route may be alone: it is the root, `/`, without it.
+ * (`/pets` isn't shared by `GET /pets` and `GET /pets/{id}`, or one would read `GET /`), except past a prefix that is
+ * one optional group (`(/locale/:locale)`), which a route may be alone: it is the root, `/`, without it. A prefix never
+ * ends inside an optional group (`(/locale` of `(/locale/:locale)` and `(/locale/:region)`).
  */
 export function sharedRoutePrefix(routes: readonly Entity[]): string | undefined {
   const paths = routes.flatMap(route => ROUTE_LABEL.exec(route.label)?.[2] ?? [])
@@ -21,17 +22,40 @@ export function sharedRoutePrefix(routes: readonly Entity[]): string | undefined
     while (length < common.length && length < path.length && common[length] === path[length]) length++
     common = common.slice(0, length)
   }
-  // Only whole segments: back to the last `/` every path has after the prefix.
+  // Only whole segments, outside any optional group: back to the last such `/` every path has after the prefix.
   for (let end = common.length; end > 0; end = common.lastIndexOf('/', end - 1)) {
     const prefix = common.slice(0, end)
-    if (paths.every(path => continues(path, prefix))) return prefix
+    if (groupDepth(prefix) === 0 && paths.every(path => continues(path, prefix))) return prefix
   }
   return undefined
 }
 
-/** Whether a path goes on past a prefix (`/` after it), or is an optional group alone (see `sharedRoutePrefix`). */
+/** How many optional groups (`(` … `)`) are open at the end of a path's start: 0 outside them all. */
+function groupDepth(text: string): number {
+  let depth = 0
+  for (const character of text) {
+    if (character === '(') depth++
+    else if (character === ')') depth = Math.max(0, depth - 1)
+  }
+  return depth
+}
+
+/** Whether a path is one optional group and nothing else (`(/locale/:locale)`), so all of it may be left out. */
+function wholyOptional(path: string): boolean {
+  if (!path.startsWith('(')) return false
+  let depth = 0
+  for (const [index, character] of Array.from(path).entries()) {
+    if (character === '(') depth++
+    else if (character === ')') depth--
+    // The first group closes at the path's end, or the path goes on past it.
+    if (depth === 0) return index === Array.from(path).length - 1
+  }
+  return false
+}
+
+/** Whether a path goes on past a prefix (`/` after it), or is that prefix alone when it is wholly optional. */
 function continues(path: string, prefix: string): boolean {
-  return path.startsWith(`${prefix}/`) || (path === prefix && prefix.startsWith('(') && prefix.endsWith(')'))
+  return path.startsWith(`${prefix}/`) || (path === prefix && wholyOptional(prefix))
 }
 
 /** A route's name without the prefix its list shows once: `GET (/locale/:locale)/articles` is `GET /articles`. */
