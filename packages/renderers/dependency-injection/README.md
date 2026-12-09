@@ -88,6 +88,19 @@ limit leaves out only unchanged cards unless the changes alone are more, and a
 container of thousands of registrations costs what 400 cards cost. A notice says
 how many of how many are drawn.
 
+Above `diFoldThreshold` (150) units, a composition is grouped by module
+(`foldModules`, deck decision 2026-12-08-large-di-legibility): a unit's module
+is its registration's or service's `module` (NestJS), else the assembly or
+package of its implementation's type ID (`moduleOfType`: dotnet-di's
+`Assembly:Namespace.Type`, spring-di's `com.example.Type`). Each module is drawn
+open, in a frame (`layoutDiGroups`, `ModuleFrames`), with its units near the
+changes (the Changes scope's rule: each changed unit and the units it links to)
+and one card folding the rest; a module with none near a change folds into one
+card (`FoldCard`). A fold the person opens is drawn whole (`useOpenModules`).
+Links between two folds aren't drawn. A grouping that would still draw more than
+`diGroupLimit` (150) cards is drawn as before, capped: its arrows between
+modules would cost far more to route than the layered composition's.
+
 ## Diff mode
 
 Besides side by side, animated and swipe, the renderer declares the host's
