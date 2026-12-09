@@ -112,7 +112,7 @@ test('a fold counts the registrations its units hold, and an opened module the c
     assert.equal(fold.registrations, held, fold.id)
   }
   // Every module opened, with room for only the changed units and the opened modules' first: one is left out whole.
-  const every = new Set([...union.folds.keys()])
+  const every = new Set(union.folds.keys())
   const capped = diUnion(model, undefined, 12, every)
   const left = [...capped.folds.values()].filter(fold => every.has(fold.id))
   assert.ok(left.length > 0, 'some opened module is drawn folded again')
