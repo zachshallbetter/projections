@@ -18,8 +18,9 @@ import {
 } from '@githubnext/projections-renderer-kit/react'
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
-import {sharedRoutePrefix, withoutRoutePrefix} from './routes.js'
+import {sharedRoutePrefix} from './routes.js'
 import {StartCut} from './start-cut.js'
+import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
@@ -101,9 +102,9 @@ function Declaration({
   compatibility: Compatibility | undefined
   diff: boolean
   /** Qualified names of each revision's declarations, by ID. */
-  names: {before: ReadonlyMap<string, string>; after: ReadonlyMap<string, string>}
+  names: Names
   /** Each revision's names as a compact list writes them: from a declaration's package down (`comparisonNames`). */
-  compactNames: {before: ReadonlyMap<string, string>; after: ReadonlyMap<string, string>}
+  compactNames: Names
   /** The path prefix its section shows once, which a compact route's name leaves out (`sharedRoutePrefix`). */
   routePrefix: string | undefined
   /**
@@ -121,13 +122,7 @@ function Declaration({
   const classified = compatibility?.changes.get(row.id)
   const relabelled = previous && previous.label !== entity.label
   const shown = previous ? [previous, entity] : [entity]
-  const nameOf = (item: Entity) => (side ? names[side].get(item.id) : (names.after.get(item.id) ?? names.before.get(item.id))) ?? item.id
-  const ids = previous ? [names.before.get(previous.id) ?? previous.id, names.after.get(entity.id) ?? entity.id] : [nameOf(entity)]
-  // Its qualified name in place of its label, when it names the declaration in both revisions alike.
-  const qualified = compact && !relabelled && ids.every(id => id === ids[0]) ? ids[0] : undefined
-  const compactName =
-    (side ? compactNames[side] : undefined)?.get(entity.id) ?? compactNames.after.get(entity.id) ?? compactNames.before.get(entity.id)
-  const short = qualified === undefined ? undefined : withoutRoutePrefix(compactName ?? qualified, routePrefix)
+  const {ids, qualified, short} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
     <section className={`api-declaration${selected ? ' selected' : ''}`} data-entity-id={row.id} {...(diff ? changeMark(row) : {})}>
       <div className="api-declaration-name">

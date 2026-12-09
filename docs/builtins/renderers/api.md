@@ -84,7 +84,15 @@ with an ellipsis only when the column runs out of room, with the full label in a
 tooltip. Signatures wrap between their parameters, so each moves to the next
 line whole. Containment relationships aren't drawn. A list of more than 30 rows
 is compact: rows sit closer, and a nested declaration is named by its qualified
-name on one line instead of its label with the qualified name underneath. The
+name on one line instead of its label with the qualified name underneath. In a
+compact list that name starts from the declaration's package
+(`dynamic.RequestMirror.DeepCopyInto`, not
+`github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto`),
+since the package's own row above it gives the rest, and a name still too long
+for its column is cut at its start (`…RequestMirror.DeepCopyInto`) so its end,
+where names differ, stays. The whole name is in the tooltip. A path prefix every
+route shares, such as Rails' optional `(/locale/:locale)`, is shown once on the
+Routes section (`Routes under (/locale/:locale)`) instead of on every row. The
 list caps at 500 declarations with a notice, but always draws every change with
 the declarations containing it, so truncation only drops unchanged rows.
 

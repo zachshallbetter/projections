@@ -33,12 +33,18 @@ in ID order within their section; at most 500 rows are shown, with a notice, but
 every change is always drawn, with the declarations containing it. A
 declaration's qualified name is shown under its label only when it differs from
 the label; in a list of more than 30 rows, rows are compact and a nested
-declaration is named by its qualified name alone, on one line. Declarations that
-would share a qualified name are told apart by what differs, tried in order and
-added only where it helps: their package (`data.package`, their own or their
-nearest container's, written first: `@scope/pkg · Name`), their parameter types
-from `data.contract.signatures` without namespaces (`Add(String, Int32?)`), the
-same types in full, and last their readable IDs (`names.ts`).
+declaration is named by its qualified name alone, on one line: from its package
+down (a package or module, by `contract.declaration`, written by its own name,
+the last segment of its import path before any `/vN`), and cut at its start to
+the room its column has (`StartCut`), the whole name in its tooltip. A path
+prefix every route shares on whole segments (`sharedRoutePrefix`) is shown once
+on the Routes section and left out of each compact route's name; a required
+prefix that is a route's whole path isn't shared. Declarations that would share
+a qualified name are told apart by what differs, tried in order and added only
+where it helps: their package (`data.package`, their own or their nearest
+container's, written first: `@scope/pkg · Name`), their parameter types from
+`data.contract.signatures` without namespaces (`Add(String, Int32?)`), the same
+types in full, and last their readable IDs (`names.ts`).
 
 `data.attributes`, a list of `{name, value, quiet?}`, follows the signature:
 each attribute a muted name and its value, a quiet one (such as a type's
