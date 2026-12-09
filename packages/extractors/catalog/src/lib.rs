@@ -25,7 +25,7 @@ type Collect = fn(&Context) -> Result<Value>;
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
-    // A registration is `<service>:registration:<binding>[#n]`, not its position, which is its link's `ordinal`.
+    // 0.3.7 (#728): a registration is `<service>:registration:<binding>[#n]`, its position its link's `ordinal`.
     ("dotnet-di", "2"),
 ];
 
