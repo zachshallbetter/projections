@@ -120,6 +120,8 @@ test('a fold counts the registrations its units hold, and an opened module the c
     assert.ok(capped.ids.includes(fold.id))
     assert.ok(!capped.groups.get(fold.module)?.length, fold.module)
   }
+  // Within the cap, its own cards and those of the modules drawn folded again.
+  assert.ok(capped.ids.length <= 12, `${capped.ids.length} cards`)
 })
 
 test('an opened module is drawn open, in a frame, in place of its card', async () => {

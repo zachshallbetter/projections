@@ -225,15 +225,19 @@ export function diUnion(
   const {ids: foldedIds, before: beforeUnits, after: afterUnits, statuses, links: everyLink, composed} = folded(composition, modules)
   // An opened module's units are kept after the changes and ahead of the other unchanged ones, and one the cap leaves
   // out whole is drawn folded again, so it can still be found and opened or folded (`keepOpened`).
-  const openedUnits = [...modules.groups].filter(([module]) => open.has(foldId(module))).flatMap(([, members]) => members)
+  const openedModules = [...modules.groups].filter(([module]) => open.has(foldId(module)))
+  const openedUnits = openedModules.flatMap(([, members]) => members)
+  // Room is kept for a card for each opened module, unless the changes alone need it.
+  const changedCount = foldedIds.filter(id => changed.has(id)).length
+  const room = Math.max(limit - openedModules.length, Math.min(limit, changedCount))
   const capped = diCap(
     foldedIds,
     changed,
     everyLink.map(({link}) => link),
-    limit,
+    room,
     new Set(openedUnits),
   )
-  const {ids, folds} = keepOpened(capped.ids, modules, open, unitOf)
+  const {ids, folds} = keepOpened(capped.ids, modules, open, unitOf, limit)
   const changesLeftOut = capped.changesLeftOut
   for (const fold of folds.values()) {
     for (const units of [beforeUnits, afterUnits]) if (!units.has(fold.id)) units.set(fold.id, foldUnit(fold, units))

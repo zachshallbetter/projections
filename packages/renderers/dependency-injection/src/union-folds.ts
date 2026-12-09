@@ -23,20 +23,23 @@ export function registrationsOf(ids: readonly string[], unitOf: (id: string) => 
 
 /**
  * The cards drawn, and the folds among them: each module the person opened that the cap (`diCap`) leaves none of
- * drawn is drawn folded again, as one card standing for all of it, so it can still be found, and opened or folded.
+ * drawn is drawn folded again, as one card standing for all of it, so it can still be found, and opened or folded,
+ * in the room the cap kept for it, never past `limit` cards.
  */
 export function keepOpened(
   ids: readonly string[],
   modules: DiModuleFolds,
   open: ReadonlySet<string>,
   unitOf: (id: string) => DiUnit | undefined,
+  /** The most cards drawn: the cap left room for these, unless the changes alone took it. */
+  limit: number,
 ): {ids: string[]; folds: Map<string, DiFold>} {
   const drawn = new Set(ids)
   const folds = new Map([...modules.folds].filter(([id]) => drawn.has(id)))
   const kept = [...ids]
   for (const [module, members] of modules.groups) {
     const id = foldId(module)
-    if (!open.has(id) || members.some(member => drawn.has(member))) continue
+    if (!open.has(id) || members.some(member => drawn.has(member)) || kept.length >= limit) continue
     folds.set(id, {id, module, members, partial: false, registrations: registrationsOf(members, unitOf)})
     kept.push(id)
   }
