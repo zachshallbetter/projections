@@ -27,20 +27,52 @@ export function fieldWords(field: string): string {
     .toLowerCase()
 }
 
+/** A JSON Pointer's segments, unescaped: `/data/methods/add~1x/basis` is `data`, `methods`, `add/x`, `basis`. */
+const pointerSegments = (pointer: string) =>
+  pointer
+    .split('/')
+    .slice(1)
+    .map(segment => segment.replaceAll('~1', '/').replaceAll('~0', '~'))
+
+/** A key after a path, as `leafChanges` joins them: `methods.add`, or the key alone at the top. */
+const joinKey = (path: string, key: string) => (path ? `${path}.${key}` : key)
+
+/** A value's member `key`, when it is an object or a list. */
+const member = (value: unknown, key: string): unknown =>
+  typeof value === 'object' && value !== null ? (Reflect.get(value, key) as unknown) : undefined
+
 /**
- * The data fields of a modified row that hold a generated value's basis (`summaryBasis`, as the extractions' `volatile`
- * declarations say), whose parts are hashes of the inputs: the card only names one that changed (`summary basis
- * changed`), since the generated value's own change says why it was regenerated.
+ * A pointer under `/data/` as the path `leafChanges` names a place by in either version's `data`: keys joined by `.`,
+ * an index into a list in brackets (`/data/methods/0/basis` is `methods[0].basis`).
+ */
+function placePath(segments: readonly string[], sides: readonly unknown[]): string {
+  let path = ''
+  let values = sides
+  for (const segment of segments) {
+    path = values.some(value => Array.isArray(value)) ? `${path}[${segment}]` : joinKey(path, segment)
+    values = values.map(value => member(value, segment))
+  }
+  return path
+}
+
+/**
+ * Where a modified row's generated values keep their basis (`summaryBasis`, `methods.add.basis`, as the extractions'
+ * `volatile` declarations say, wildcards bound), as `leafChanges` paths: a basis's parts are hashes of the inputs, so the
+ * card only names one that changed (`summary basis changed`), since the generated value's own change says why it was
+ * regenerated.
  */
 export function basisFields(model: Pick<ComparisonModel, 'before' | 'after'>, row: EntityChange<Entity>): string[] {
   const pointers = [...generatedPaths(model.before, row.before), ...generatedPaths(model.after, row.after)].map(found => found.basis)
-  // Only a top-level data field (`/data/summaryBasis`) is a card's field.
-  const fields = pointers.flatMap(pointer => {
-    const [, root, field, ...rest] = pointer.split('/')
-    return root === 'data' && field !== undefined && rest.length === 0 ? [field.replaceAll('~1', '/').replaceAll('~0', '~')] : []
+  const paths = pointers.flatMap(pointer => {
+    const [root, ...segments] = pointerSegments(pointer)
+    return root === 'data' && segments.length > 0 ? [placePath(segments, [row.before?.data, row.after?.data])] : []
   })
-  return [...new Set(fields)]
+  return [...new Set(paths)]
 }
+
+/** The basis in `bases` a place lies in (`methods.add.basis` holds `methods.add.basis.input`), if any. */
+const basisOf = (key: string, bases: readonly string[]) =>
+  bases.find(basis => key === basis || key.startsWith(`${basis}.`) || key.startsWith(`${basis}[`))
 
 /**
  * A modified card's data changes in the diff, leaving out the fields in `shown`, which the card draws and marks itself
@@ -50,8 +82,9 @@ export function basisFields(model: Pick<ComparisonModel, 'before' | 'after'>, ro
  * lost; another list, or an object, that changed in one or two places shows each place by its path with its old and new
  * values (`payload[5].type: string → number`, `payload.Payment.API: int OrderId`). An object that changed in more
  * places is too bulky for a card: the first two such fields are named (`capability modules changed`), any more counted
- * in one line after them (`2 more fields changed`), and the host's details show them, as is a generated value's basis
- * in `bases` (see `basisFields`), however few of its places changed.
+ * in one line after them (`2 more fields changed`), and the host's details show them. A generated value's basis in
+ * `bases` (see `basisFields`) is only named however few of its places changed: a field that is one (`summary basis
+ * changed`), or one place for a basis inside a field (`methods.add.basis changed`).
  */
 export function cardChanges(
   row: EntityChange<Entity>,
@@ -69,15 +102,21 @@ export function cardChanges(
     const number = (text: string | undefined) => (large(text) ? compact(Number(text)) : text)
     return {before: number(line.before), after: number(line.after)}
   }
-  const places = (line: FieldLine) => {
+  const summary = (key: string): FieldLine => ({key, before: '', after: '', summary: true})
+  const places = (line: FieldLine): FieldLine[] | undefined => {
     // A list of strings, numbers or booleans shows the members it gained and lost instead (see `listMembers`).
     if (line.members || bases.includes(line.key)) return undefined
     const [before, after] = [row.before?.data?.[line.key], row.after?.data?.[line.key]]
     const nested = (Array.isArray(before) && Array.isArray(after)) || (isRecord(before) && isRecord(after))
     const found = nested ? leafChanges(before, after, line.key) : []
+    // A basis inside the field is one place, only named; the other places show their values.
+    const own = found.filter(change => basisOf(change.key, bases) === undefined)
+    const named = [...new Set(found.flatMap(change => basisOf(change.key, bases) ?? []))]
     // A place whose two values read the same (`"1"` and `1`) would hide its change, so the whole list shows instead.
-    const legible = found.every(change => change.key !== line.key && formatValue(change.before) !== formatValue(change.after))
-    return found.length > 0 && found.length <= namedBulky && legible ? found : undefined
+    const legible = own.every(change => change.key !== line.key && formatValue(change.before) !== formatValue(change.after))
+    const count = own.length + named.length
+    if (count === 0 || count > namedBulky || !legible) return undefined
+    return [...own.map(change => fieldLine(change.key, change.before, change.after)), ...named.map(basis => summary(`${basis} changed`))]
   }
   // An object changed in one or two places shows them, as a list does; one changed in more is only named.
   const placed = new Map(lines.map(line => [line, places(line)]))
@@ -85,13 +124,12 @@ export function cardChanges(
     .filter(line => !bulky(line) || placed.get(line) !== undefined)
     .flatMap((line): FieldLine[] => {
       const changed = placed.get(line)
-      if (changed !== undefined) return changed.map(change => fieldLine(change.key, change.before, change.after))
+      if (changed !== undefined) return changed
       return [{...line, key: fieldWords(line.key), ...numbers(line), prose: true}]
     })
   const objects = lines.filter(line => bulky(line) && placed.get(line) === undefined)
   const named = objects.slice(0, objects.length > namedBulky ? namedBulky - 1 : namedBulky)
   const rest = objects.length - named.length
-  const summary = (key: string): FieldLine => ({key, before: '', after: '', summary: true})
   return [
     ...plain,
     ...named.map(line => summary(`${fieldWords(line.key)} changed`)),

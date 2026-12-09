@@ -302,6 +302,19 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
     cardChanges(summarized.entities[0], [], 'en', basisFields(summarized, summarized.entities[0])).map(line => line.key),
     ['summary', 'summary basis changed'],
   )
+  // A basis inside a field (a wildcard declaration's, bound per method) is one place, only named.
+  const methods = (summary, input) => ({add: {summary, basis: basis(input)}, remove: {summary: 'r', basis: basis('9')}})
+  const nestedBefore = {
+    ...extraction([unit({methods: methods('a', '1')})], []),
+    volatile: [{kinds: ['crate'], path: '/data/methods/*/summary', generated: true, basis: '/data/methods/*/basis'}],
+  }
+  const nestedAfter = {...nestedBefore, entities: [unit({methods: methods('b', '2')})]}
+  const nested = comparisonModel(nestedBefore, nestedAfter, await engine.compare(nestedBefore, nestedAfter))
+  assert.deepEqual(basisFields(nested, nested.entities[0]).toSorted(), ['methods.add.basis', 'methods.remove.basis'])
+  assert.deepEqual(cardChanges(nested.entities[0], [], 'en', basisFields(nested, nested.entities[0])), [
+    {key: 'methods.add.summary', before: 'a', after: 'b'},
+    {key: 'methods.add.basis changed', before: '', after: '', summary: true},
+  ])
   assert.equal(fieldWords('provedFunctions'), 'proved functions')
   assert.equal(fieldWords('max_retry-count'), 'max retry count')
   assert.equal(fieldWords('HTTPStatus'), 'http status')
