@@ -5,7 +5,8 @@ import {diCap} from './cap.js'
 import {diUnitLimit} from './constants.js'
 import {layoutDiGroups} from './group-layout.js'
 import {layoutDiModel, type DiPosition} from './layout.js'
-import {foldModules, unitModule, type DiFold, type DiModuleFolds} from './modules.js'
+import {foldId, foldModules, unitModule, type DiFold} from './modules.js'
+import {folded, foldUnit, keepOpened, registrationsOf} from './union-folds.js'
 import {buildDiModel, type DiLink, type DiModel, type DiUnit} from './model.js'
 import {diMetrics} from './geometry.js'
 
@@ -27,7 +28,7 @@ function signature(unit: DiUnit): string {
 export type Window = Pick<ScheduledStep, 'time' | 'radius'>
 
 /** One drawn link of both revisions: one per relationship row and side, so a link is never matched by its endpoints. */
-interface UnionLink {
+export interface UnionLink {
   key: string
   link: DiLink
   side: 'before' | 'after' | 'both'
@@ -78,7 +79,7 @@ export interface DiUnion {
   oneSided: UnionLink[]
   relationshipStatus: Map<string, ChangeStatus>
   entityRows: Map<string, EntityChange<Entity>>
-  /** Each folded module's card, by its ID (`foldModules`): drawn in place of the module's units, which `ids` leaves out. */
+  /** Each fold drawn, by its card's ID (`foldModules`): drawn in place of its units, which `ids` leaves out. */
   folds: Map<string, DiFold>
   /** Each open module's units drawn, by module, each drawn in a frame of its own; empty when nothing is grouped. */
   groups: Map<string, string[]>
@@ -190,54 +191,6 @@ export function changedCards(
   return changed
 }
 
-/** A fold's card: its module's name in place of an implementation, standing for every part of its units. */
-function foldUnit(fold: DiFold, units: ReadonlyMap<string, DiUnit>): DiUnit {
-  return {
-    id: fold.id,
-    implementation: fold.module,
-    lifetime: 'unknown',
-    registrations: fold.members.length,
-    entries: [],
-    parts: fold.members.flatMap(id => units.get(id)?.parts ?? []),
-  }
-}
-
-/**
- * The composition with each fold's units drawn as its card (`foldModules`): the units drawn, every revision's units and
- * the folds' cards (the units folded stay, for what a card lists of the dependencies it gained or lost), and each link
- * moved onto the card of a unit it joins that is folded, once per pair of cards, side and change, and none inside a
- * fold or between two; a link between units drawn as they are is kept as it is.
- */
-function folded(composition: DiComposition, modules: DiModuleFolds) {
-  const {foldOf, folds} = modules
-  const drawnAs = (id: string) => foldOf.get(id) ?? id
-  const withFolds = (units: Map<string, DiUnit>) =>
-    new Map([...units, ...[...folds.values()].map(fold => [fold.id, foldUnit(fold, units)] as const)])
-  const seen = new Set<string>()
-  const links = composition.links.flatMap((item): UnionLink[] => {
-    const [from, to] = [drawnAs(item.link.from), drawnAs(item.link.to)]
-    if (from === item.link.from && to === item.link.to) return [item]
-    // Between two folds a link is always unchanged (`changedCards` draws both ends of any change): the wiring among
-    // folded units isn't drawn, so the arrows left are the ones that place the changes in their modules. Links moved
-    // onto a fold are drawn once for each pair of cards, side and change.
-    const key = `${from}→${to}:${item.side}:${item.status}`
-    if (from === to || seen.has(key) || (folds.has(from) && folds.has(to))) return []
-    seen.add(key)
-    return [{...item, link: {...item.link, from, to}}]
-  })
-  return {
-    ids: [...composition.ids.filter(id => !foldOf.has(id)), ...folds.keys()],
-    before: withFolds(composition.before),
-    after: withFolds(composition.after),
-    statuses: new Map([
-      ...composition.statuses,
-      ...[...folds.keys()].map(id => [id, {status: 'unchanged' as const, renamed: false}] as const),
-    ]),
-    links,
-    composed: composition.composed.map(link => ({...link, from: drawnAs(link.from), to: drawnAs(link.to)})),
-  }
-}
-
 /**
  * Both revisions' units and links, a large container's unchanged modules folded (`foldModules`, unless `open`), at
  * most `limit` units of them (`diCap`), laid out once for cards `height` tall: by module when it is grouped
@@ -268,13 +221,23 @@ export function diUnion(
           open,
         )
       : foldModules([], () => undefined, changed, [])
+  for (const fold of modules.folds.values()) fold.registrations = registrationsOf(fold.members, unitOf)
   const {ids: foldedIds, before: beforeUnits, after: afterUnits, statuses, links: everyLink, composed} = folded(composition, modules)
-  const {ids, changesLeftOut} = diCap(
+  // An opened module's units are kept ahead of the other unchanged ones, and one the cap leaves out whole is drawn
+  // folded again, so it can still be found and opened or folded (`keepOpened`).
+  const openedUnits = [...modules.groups].filter(([module]) => open.has(foldId(module))).flatMap(([, members]) => members)
+  const capped = diCap(
     foldedIds,
-    changed,
+    new Set([...changed, ...openedUnits]),
     everyLink.map(({link}) => link),
     limit,
   )
+  const {ids, folds} = keepOpened(capped.ids, modules, open, unitOf)
+  const changesLeftOut = capped.changesLeftOut
+  for (const fold of folds.values()) {
+    for (const units of [beforeUnits, afterUnits]) if (!units.has(fold.id)) units.set(fold.id, foldUnit(fold, units))
+    if (!statuses.has(fold.id)) statuses.set(fold.id, {status: 'unchanged', renamed: false})
+  }
   const drawn = new Set(ids)
   const links = everyLink.filter(({link}) => drawn.has(link.from) && drawn.has(link.to))
   const groups = new Map([...modules.groups].map(([module, members]) => [module, members.filter(id => drawn.has(id))] as const))
@@ -290,14 +253,14 @@ export function diUnion(
     ids,
     total: every.length,
     changesLeftOut,
-    represented: ids.reduce((sum, id) => sum + (modules.folds.get(id)?.members.length ?? 1), 0),
+    represented: ids.reduce((sum, id) => sum + (folds.get(id)?.members.length ?? 1), 0),
     positions,
     statuses,
     links,
     oneSided,
     relationshipStatus,
     entityRows,
-    folds: modules.folds,
+    folds,
     groups,
   }
 }

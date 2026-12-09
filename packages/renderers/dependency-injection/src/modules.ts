@@ -11,16 +11,21 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 
 /**
  * The module a type ID names, by each extractor's convention: `.NET`'s `Assembly:Namespace.Type` (dotnet-di's type IDs)
- * names its assembly, and a fully qualified JVM name (`com.example.orders.OrderService`, spring-di's) its package. A
- * bare name (`OrderService`) names none. A generic type's arguments don't count (`List<com.example.Order>`).
+ * names its assembly, and a fully qualified JVM name (`com.example.orders.OrderService`, spring-di's) its package, the
+ * package of its outermost class when it is nested. A bare name (`OrderService`) names none. A generic type's arguments
+ * don't count (`List<com.example.Order>`).
  */
 export function moduleOfType(type: string | undefined): string | undefined {
   const name = type?.split(/[<[]/u)[0]
   if (!name) return undefined
   const assembly = name.indexOf(':')
   if (assembly > 0) return name.slice(0, assembly)
-  const last = name.lastIndexOf('.')
-  return last > 0 ? name.slice(0, last) : undefined
+  // A JVM package's names are lower case and a class's capitalised, so a nested class (`java.time.Clock.SystemClock`)
+  // is in the package before its outermost class; a name with no capitalised part ends in its class.
+  const segments = name.split('.')
+  const outermost = segments.findIndex(segment => /^\p{Lu}/u.test(segment))
+  const end = outermost === -1 ? segments.length - 1 : outermost
+  return end > 0 ? segments.slice(0, end).join('.') : undefined
 }
 
 /**
@@ -53,6 +58,8 @@ export interface DiFold {
   module: string
   members: string[]
   partial: boolean
+  /** How many registrations its units hold: a unit lists every registration of its service (`DiUnit.registrations`). */
+  registrations: number
 }
 
 /** Which modules a composition folds, and how it groups the units it draws (see `foldModules`). */
@@ -116,7 +123,7 @@ export function foldModules(
       const shown = opened.has(id) ? members : members.filter(member => near.has(member))
       const folded = members.filter(member => !shown.includes(member))
       if (folded.length) {
-        result.folds.set(id, {id, module, members: folded, partial: shown.length > 0})
+        result.folds.set(id, {id, module, members: folded, partial: shown.length > 0, registrations: folded.length})
         for (const member of folded) result.foldOf.set(member, id)
       }
       if (shown.length) result.groups.set(module, folded.length ? [...shown, id] : shown)

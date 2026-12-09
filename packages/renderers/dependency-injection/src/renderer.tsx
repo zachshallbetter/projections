@@ -4,7 +4,6 @@ import {
   cardBorderOutset,
   emphasisInset,
   classifyChange,
-  contentStart,
   describeChange,
   textPill,
   type ScrollStart,
@@ -57,7 +56,7 @@ import {DiffView, unitStatusParts} from './diff.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import {unitFacets} from './facets.js'
 import {FoldCards, ModuleFrames} from './module-cards.js'
-import {transitionFraming} from './transition-framing.js'
+import {transitionFraming, transitionStart} from './transition-framing.js'
 import {useOpenModules} from './open-modules.js'
 import {ListingCard} from './listing-card.js'
 import type {accepts} from './accepts.js'
@@ -468,20 +467,8 @@ function TransitionView({
     drawn.current = units
   })
   const start = useMemo(
-    (): ScrollStart => view =>
-      contentStart(
-        drawn.current.map(unit => ({
-          x: unit.x - halfWidth,
-          y: unit.y - transition.height / 2,
-          width: diMetrics.width,
-          height: unit.height,
-        })),
-        bounds,
-        drawnPadding,
-        12,
-        'centre',
-      )(view),
-    [bounds, transition, drawnPadding],
+    (): ScrollStart => view => transitionStart(drawn.current, transition, frames, bounds, drawnPadding)(view),
+    [bounds, transition, drawnPadding, frames],
   )
   const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)

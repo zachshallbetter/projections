@@ -475,7 +475,8 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
   // The padding as drawn (more under a cover once it scrolls): the opening view is placed in it.
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, {content: bounds.height, view: fit.height})
-  const start = useMemo(() => contentStart([...boxes.values()], bounds, drawnPadding), [boxes, bounds, drawnPadding])
+  // It opens on the top row's leftmost module frame, heading and all, or card.
+  const start = useMemo(() => contentStart([...boxes.values(), ...frames], bounds, drawnPadding), [boxes, frames, bounds, drawnPadding])
   const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
 

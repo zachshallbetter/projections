@@ -18,6 +18,9 @@ test("a type names its module by its extractor's convention: a .NET assembly, a 
   assert.equal(moduleOfType('Orders.Api:Orders.Api.Services.OrderService'), 'Orders.Api')
   assert.equal(moduleOfType('Orders.Api:System.Collections.Generic.List`1[Orders.Domain:Orders.Domain.Order]'), 'Orders.Api')
   assert.equal(moduleOfType('com.example.orders.OrderService'), 'com.example.orders')
+  // A nested class is in its outermost class's package.
+  assert.equal(moduleOfType('java.time.Clock.SystemClock'), 'java.time')
+  assert.equal(moduleOfType('com.example.Outer$Inner'), 'com.example')
   assert.equal(moduleOfType('OrderService'), undefined)
   assert.equal(moduleOfType('List<com.example.Order>'), undefined)
   assert.equal(moduleOfType(undefined), undefined)
@@ -31,8 +34,8 @@ test('above the threshold, each module draws its units near the changes and fold
   const changed = new Set(['a1'])
   assert.equal(foldModules(ids, moduleOf, changed, links, new Set(), 6).folds.size, 0, 'at the threshold nothing folds')
   const folded = foldModules(ids, moduleOf, changed, links, new Set(), 5)
-  assert.deepEqual(folded.folds.get(foldId('a')), {id: foldId('a'), module: 'a', members: ['a3'], partial: true})
-  assert.deepEqual(folded.folds.get(foldId('b')), {id: foldId('b'), module: 'b', members: ['b1', 'b2'], partial: false})
+  assert.deepEqual(folded.folds.get(foldId('a')), {id: foldId('a'), module: 'a', members: ['a3'], partial: true, registrations: 1})
+  assert.deepEqual(folded.folds.get(foldId('b')), {id: foldId('b'), module: 'b', members: ['b1', 'b2'], partial: false, registrations: 2})
   // An open module's frame holds its units near the changes and its fold's card; a whole fold is in no frame.
   assert.deepEqual([...folded.groups], [['a', ['a1', 'a2', foldId('a')]]])
   assert.ok(!folded.foldOf.has('loose') && ![...folded.groups.values()].flat().includes('loose'))
@@ -101,6 +104,24 @@ test("a large container draws its unchanged modules as one card each, its change
   }
 })
 
+test('a fold counts the registrations its units hold, and an opened module the cap leaves out is drawn folded again', async () => {
+  const model = await container()
+  const union = diUnion(model)
+  for (const fold of union.folds.values()) {
+    const held = fold.members.reduce((sum, id) => sum + Math.max(1, (union.after.get(id) ?? union.before.get(id)).registrations), 0)
+    assert.equal(fold.registrations, held, fold.id)
+  }
+  // Every module opened, with room for only the changed units and the opened modules' first: one is left out whole.
+  const every = new Set([...union.folds.keys()])
+  const capped = diUnion(model, undefined, 12, every)
+  const left = [...capped.folds.values()].filter(fold => every.has(fold.id))
+  assert.ok(left.length > 0, 'some opened module is drawn folded again')
+  for (const fold of left) {
+    assert.ok(capped.ids.includes(fold.id))
+    assert.ok(!capped.groups.get(fold.module)?.length, fold.module)
+  }
+})
+
 test('an opened module is drawn open, in a frame, in place of its card', async () => {
   const model = await container()
   const fold = [...diUnion(model).folds.values()].find(candidate => !candidate.partial)
@@ -142,6 +163,9 @@ test('diff mode draws a frame for each open module and a card for each folded on
   assert.equal(html.match(/class="di-module-frame"/gu)?.length, union.groups.size)
   assert.equal(html.match(/class="di-card di-fold"/gu)?.length, union.folds.size)
   const fold = [...union.folds.values()].find(candidate => !candidate.partial)
-  assert.match(html, new RegExp(`aria-label="Show the ${fold.members.length} unchanged registrations of module ${fold.module}"`, 'u'))
+  assert.match(html, new RegExp(`aria-label="Show the ${fold.registrations} unchanged registrations of module ${fold.module}"`, 'u'))
+  // The host finds a folded item on its fold's card.
+  const [member] = fold.members
+  assert.match(html, new RegExp(`data-entity-id="${fold.id}" data-entity-aliases="[^"]*${member}`, 'u'))
   assert.doesNotMatch(html, /Showing \d/u, 'nothing is capped')
 })

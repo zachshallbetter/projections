@@ -2,6 +2,7 @@
 // as the kit's compound boundaries draw them, and each folded module's card, which opens it in place.
 import type {KeyboardEvent} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
+import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {cardCornerRadius} from '@githubnext/projections-renderer-kit/react'
 import {surfaceMark} from '@githubnext/projections-renderer-kit'
 import {activate, truncate} from './card.js'
@@ -61,16 +62,15 @@ export function ModuleFrames({frames, onFold}: {frames: readonly ModuleFrame[]; 
  * already, says only how many.
  */
 export function FoldCard({
-  unit: {id, x, top: cardTop, height},
-  fold: {module, members, partial},
+  unit: {id, x, top: cardTop, height, parts},
+  fold: {module, partial, registrations: count},
   onOpen,
 }: {
-  /** Where it is drawn: its centre across, its top edge (its routing box's), its height. */
-  unit: {id: string; x: number; top: number; height: number}
+  /** Where it is drawn (its centre across, its top edge, its routing box's, and its height) and the parts it stands for. */
+  unit: {id: string; x: number; top: number; height: number; parts: readonly string[]}
   fold: DiFold
   onOpen: (fold: string) => void
 }) {
-  const count = members.length
   const top = -height / 2
   const [kind, label, detail] = partial ? ['Folded', foldCount(count), undefined] : ['Module', module, foldCount(count)]
   return (
@@ -78,6 +78,10 @@ export function FoldCard({
       transform={`translate(${x} ${cardTop + height / 2})`}
       className="di-card di-fold"
       data-unit-id={id}
+      data-entity-id={id}
+      // The host finds a folded service, registration or implementation on its fold's card: selected, annotated or
+      // matched by a filter there.
+      {...{[entityAliasesAttribute]: JSON.stringify(parts)}}
       data-projections-unit=""
       {...surfaceMark('card')}
       role="button"
@@ -123,7 +127,7 @@ export function FoldCard({
 }
 
 /** The fold cards among `units`, each drawn from the top edge `top` gives it (its routing box's), opening its module. */
-export function FoldCards<Unit extends {id: string; x: number; height: number}>({
+export function FoldCards<Unit extends {id: string; x: number; height: number; unit: {parts: readonly string[]}}>({
   units,
   folds,
   top,
@@ -137,7 +141,14 @@ export function FoldCards<Unit extends {id: string; x: number; height: number}>(
   return units.flatMap(unit => {
     const fold = folds.get(unit.id)
     return fold
-      ? [<FoldCard key={unit.id} unit={{id: unit.id, x: unit.x, top: top(unit), height: unit.height}} fold={fold} onOpen={onOpen} />]
+      ? [
+          <FoldCard
+            key={unit.id}
+            unit={{id: unit.id, x: unit.x, top: top(unit), height: unit.height, parts: unit.unit.parts}}
+            fold={fold}
+            onOpen={onOpen}
+          />,
+        ]
       : []
   })
 }

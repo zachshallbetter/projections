@@ -81,3 +81,6 @@ export const moduleFrameLabel = {x: 16, baseline: 22}
  */
 export const compositionMargin = 28
 export const emptyComposition = {x: 0, y: 0, width: 960, height: 420}
+
+/** How far in from the stage's edge a transition that opens at the text floor places its top-left card, in card units. */
+export const openingInset = 12

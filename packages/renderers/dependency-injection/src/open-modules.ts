@@ -5,8 +5,8 @@ import {foldId} from './modules.js'
 const none: ReadonlySet<string> = new Set()
 
 /**
- * The folded modules the person opened, by their cards' IDs, and the actions that open one (its fold card) or fold it
- * again (its frame's label). A new `model` (another document, or another scope) starts with every module folded again.
+ * The folded modules the person opened, by their cards' IDs, and the actions that open one (its fold card, which
+ * folds it again when it is open and drawn folded) or fold it again (its frame's label). A new `model` (another document, or another scope) starts with every module folded again.
  */
 export function useOpenModules(model: unknown): {
   open: ReadonlySet<string>
@@ -25,8 +25,9 @@ export function useOpenModules(model: unknown): {
       }),
     [model],
   )
-  const openFold = useCallback((fold: string) => change(fold, true), [change])
   const foldAgain = useCallback((fold: string) => change(fold, false), [change])
+  // A fold card opens its module, or folds it again when it is open but the cap left all of it out (`keepOpened`).
+  const openFold = useCallback((fold: string) => change(fold, !open.has(fold)), [change, open])
   return {open, openFold, foldAgain}
 }
 

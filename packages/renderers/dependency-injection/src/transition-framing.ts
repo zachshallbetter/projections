@@ -1,5 +1,7 @@
-// How a transition is framed: each open module's frame, and the box the stage fits, round both endpoints' cards.
-import {compositionMargin as margin, emptyComposition as emptyBounds} from './constants.js'
+// How a transition is framed: each open module's frame, the box the stage fits, round both endpoints' cards, and where
+// a view that opens at the text floor opens.
+import {contentStart} from '@githubnext/projections-renderer-kit'
+import {compositionMargin as margin, emptyComposition as emptyBounds, openingInset} from './constants.js'
 import {halfWidth, diMetrics} from './geometry.js'
 import {moduleFrames, type Box, type ModuleFrame} from './module-frames.js'
 import {openedModules} from './open-modules.js'
@@ -22,4 +24,19 @@ export function transitionFraming(transition: DiTransition, open: ReadonlySet<st
   const right = Math.max(...all.map(box => box.x + box.width)) + margin
   const bottom = Math.max(...all.map(box => box.y + box.height)) + margin
   return {frames, bounds: {x, y, width: right - x, height: bottom - y}}
+}
+
+/**
+ * Where a view of the transition that opens at the text floor opens (`contentStart`): centred at the top, on the
+ * `drawn` cards and the module frames, so no card or frame's heading is cut at its left or top edge.
+ */
+export function transitionStart(
+  drawn: readonly {x: number; y: number; height: number}[],
+  transition: DiTransition,
+  frames: readonly ModuleFrame[],
+  bounds: Box,
+  padding: Parameters<typeof contentStart>[2],
+): ReturnType<typeof contentStart> {
+  const cards = drawn.map(unit => ({x: unit.x - halfWidth, y: unit.y - transition.height / 2, width: diMetrics.width, height: unit.height}))
+  return contentStart([...cards, ...frames], bounds, padding, openingInset, 'centre')
 }
