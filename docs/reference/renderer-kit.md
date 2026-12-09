@@ -4789,7 +4789,8 @@ unconnectedCards(model: ComparisonModel<Extraction>, shown: ReadonlySet<string>,
 
 The connection rule: the cards a scope draws (`shown`, by the canvas's `parts` policy) that have a line in All (a
 relationship to another card, containment aside) and none drawn, by row ID. A card connected to nothing in All is
-connected to nothing in the Changes scope; any other card the scope draws keeps a line (`connectingContext`).
+connected to nothing in the Changes scope; any other card the scope draws keeps a line (`connectingContext`). A card
+drawn around other drawn cards is connected through them (`holdsDrawn`): it is drawn to place them.
 
 ### `unitProgress`
 
