@@ -610,6 +610,9 @@ test('a compact name is named from its package down, and cut at its start so its
   assert.equal(startCut('dynamic.RequestMirror.DeepCopyInto', 20), '…Mirror.DeepCopyInto')
   assert.equal(startCut('dynamic.RequestMirror.DeepCopyInto', 40), 'dynamic.RequestMirror.DeepCopyInto')
   assert.equal(startCut('dynamic.RequestMirror.DeepCopyInto', undefined), 'dynamic.RequestMirror.DeepCopyInto')
+  // A letter keeps its combining mark: the cut is between characters as drawn.
+  assert.equal(startCut('pkg.Cafe\u0301', 2), '…e\u0301')
+  assert.equal(startCut('Cafe\u0301', 4), 'Cafe\u0301')
 })
 
 test('a path prefix every route shares is shown once, on whole segments', () => {

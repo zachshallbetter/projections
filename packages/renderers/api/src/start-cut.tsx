@@ -6,13 +6,23 @@ import {startCutTolerance} from './constants.js'
 export const ELLIPSIS = '…'
 
 /**
- * `text` cut at its start to `room` characters, the ellipsis one of them; whole when it fits or `room` isn't known.
+ * `text` cut at its start to `room` characters (graphemes), the ellipsis one of them; whole when it fits or `room` isn't known.
  * Names are monospace, so a character count is a width.
  */
 export function startCut(text: string, room: number | undefined): string {
-  const characters = Array.from(text)
+  const characters = graphemes(text)
   if (room === undefined || characters.length <= room) return text
   return `${ELLIPSIS}${characters.slice(characters.length - Math.max(0, room - ELLIPSIS.length)).join('')}`
+}
+
+let segmenter: Intl.Segmenter | undefined
+/**
+ * A text's characters as it is drawn: graphemes, so a letter keeps its combining marks (`é` written `e\u0301` is one),
+ * each a cell of a monospace font.
+ */
+function graphemes(text: string): string[] {
+  segmenter ??= new Intl.Segmenter(undefined, {granularity: 'grapheme'})
+  return Array.from(segmenter.segment(text), ({segment}) => segment)
 }
 
 /**
@@ -23,7 +33,7 @@ function roomOf(element: HTMLElement): number | undefined {
   const range = element.ownerDocument.createRange()
   range.selectNodeContents(element)
   const drawn = range.getBoundingClientRect().width
-  const count = Array.from(element.textContent || '').length
+  const count = graphemes(element.textContent || '').length
   if (!count || !drawn) return undefined
   return Math.floor((element.getBoundingClientRect().width + startCutTolerance) / (drawn / count))
 }
