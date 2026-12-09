@@ -866,6 +866,40 @@ one `tail` accepts a reading tail as long after it. Positions depend only
 on the sequence and are centred on the midpoint, so reversing a sequence
 mirrors its timeline exactly.
 
+### `connectingContext`
+
+```ts
+connectingContext(model: ComparisonModel<Extraction>, shown: ReadonlySet<string>, parts?: ScopedParts, group?: boolean): ConnectingContext
+```
+
+What a subset canvas adds to a scope so that it keeps the connection rule (`unconnectedCards`): each card it would
+draw connected to nothing, though All connects it, keeps its unchanged lines and the neighbours at their other ends,
+one step out. An endpoint whose style changed, with no changed link, keeps its `IRepository → CatalogItem` and
+`applies → Specification`. A card the scope already connects (by a change, or the path a renderer names) brings
+nothing: its unchanged neighbours are not what changed.
+
+A neighbour another drawn card needs (shared: another unconnected card's neighbour too, or linked to a card the scope
+draws) is drawn on its own, as it says how the changes relate. The rest, a card's neighbours nothing else needs, are
+grouped by direction and relationship kind (`group`): `neighbourGroupMinimum` or more of them are drawn as one card,
+a `NeighbourGroup` (`3 unchanged packages`), which opens in place; fewer are drawn on their own. Without `group` (a
+canvas that draws no group cards), every neighbour is drawn on its own.
+
+Changed lines a filter left out are not context, and a neighbour never brings neighbours of its own. Returns the rows
+to draw beyond `shown`, the parts of an unconnected card that carry its lines among them, and the groups.
+
+### `ConnectingContext`
+
+```ts
+interface ConnectingContext
+```
+
+What the connection rule adds to a scope (`connectingContext`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `groups` | `groups: Map<string, NeighbourGroup>` | Groups of neighbours drawn as one card each, by the group's ID; empty without `group`. |
+| `ids` | `ids: Array<string>` | Rows drawn on their own, entities and relationships, none of which the scope shows. |
+
 ### `ContentBox`
 
 ```ts
@@ -2879,6 +2913,42 @@ smootherstep) for every kind of step, so a move starts and ends softly and
 a reversed comparison mirrors it exactly. Relationships morph on this same
 clock as their cards.
 
+### `NeighbourGroup`
+
+```ts
+interface NeighbourGroup
+```
+
+Unchanged neighbours of one card, by direction and relationship kind, drawn as one card that counts them (`3 unchanged
+packages`) and opens in place (`ScopeView.expand`): what the card links to (`out`) or what links to it (`in`) that no
+other drawn card needs (`connectingContext`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `anchor` | `anchor: string` | The card whose neighbours it groups. |
+| `direction` | `direction: "in" \| "out"` | `out` for what the anchor links to, `in` for what links to it. |
+| `id` | `id: string` | Its card's row ID: `neighbourGroupPrefix` and the anchor, direction and kind as a JSON array. |
+| `kind` | `kind: string` | Their relationships' kind, which the group card's link takes. |
+| `links` | `links: Array<string>` | The relationships between the anchor and them, by row ID. |
+| `members` | `members: Array<string>` | The neighbours' entity row IDs, in the model's order. |
+
+### `neighbourGroupMinimum`
+
+```ts
+neighbourGroupMinimum: 2
+```
+
+The fewest of a card's unchanged neighbours, by direction and relationship kind, that `connectingContext` draws as one
+group card (`NeighbourGroup`): a group of one takes as much room as its neighbour, and says less.
+
+### `neighbourGroupPrefix`
+
+```ts
+neighbourGroupPrefix: "pk-fold:neighbours:"
+```
+
+The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it.
+
 ### `nextSort`
 
 ```ts
@@ -3639,7 +3709,7 @@ backward travel enters first. Use a `DirectionLatch` to choose `direction`.
 ### `scopedModel`
 
 ```ts
-scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>): ScopedModel<X>
+scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighbourGroup>): ScopedModel<X>
 ```
 
 A model of only what a scope shows, for a canvas to lay out: the shown entities and their `parts` (left out, whole or
@@ -3648,7 +3718,8 @@ is (its ends are its context), an unchanged one between shown items stays, and n
 scope leaves out. Steps keep their kept rows, and a step left with none is dropped. Every other item takes no room.
 A fold is an unchanged entity of its parts' most common kind, labeled with their counts and contained by its entity
 in each revision that has it. A fold in `open` shows its parts and stays, labeled `Hide …` with `data.open`, as the
-way to fold them again.
+way to fold them again. Each neighbour group (`groups`, `connectingContext`) is a card of its own, linked to its
+anchor, and opens the same way (`groupRows`).
 
 ### `ScopedModel`
 
@@ -3688,6 +3759,7 @@ to show more of it.
 | `collapse` | `collapse: (ids: Iterable<string, any, any>) => void` | Folds these open folds again, or stops showing items `expand` added. |
 | `context` | `context: ReadonlySet<string>` | The unchanged rows shown to read them: their relationships' endpoints and the items that contain them. |
 | `expand` | `expand: (ids: Iterable<string, any, any>) => void` | Shows these items too, or opens these folds (`isFold`), until the host's scope changes. A canvas lays them out with the rest; an open fold stays, as the way to fold its parts again. |
+| `groups` | `groups: ReadonlyMap<string, NeighbourGroup>` | Neighbours a subset canvas draws as one card each (`connectingContext`, `MountOptions.scope` `groups`), by the group card's ID: its members for its aliases, and the way `expand` opens it. |
 | `shown` | `shown: ReadonlySet<string>` | Both: every row the scope shows. |
 
 ### `scrolledPadding`
@@ -4709,6 +4781,16 @@ uncheckedSurfacesAttribute: "data-projections-unchecked-surfaces"
 The attribute of the element holding a renderer's reviewed exceptions to the `unchecked-surfaces` check, as JSON: CSS
 selectors, each with the reason what it matches is drawn outside the kit's primitives (`MountOptions.uncheckedSurfaces`).
 
+### `unconnectedCards`
+
+```ts
+unconnectedCards(model: ComparisonModel<Extraction>, shown: ReadonlySet<string>, parts?: ScopedParts): Array<string>
+```
+
+The connection rule: the cards a scope draws (`shown`, by the canvas's `parts` policy) that have a line in All (a
+relationship to another card, containment aside) and none drawn, by row ID. A card connected to nothing in All is
+connected to nothing in the Changes scope; any other card the scope draws keeps a line (`connectingContext`).
+
 ### `unitProgress`
 
 ```ts
@@ -5409,7 +5491,8 @@ first paint), identity-stable cards, spline relationships that morph on the
 same clock as their cards, stable framing across the whole transition, and
 host-driven change emphasis. A dozen or more sibling cards removed (or added)
 together fold into one card that counts them and opens in place
-(`foldMassChanges`).
+(`foldMassChanges`), as do the Changes scope's neighbour groups
+(`useNeighbourGroups`).
 
 ### `graphCanvasControls`
 
@@ -5725,7 +5808,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares. |
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), in place of `nouns` once the document is read. The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
-| `scope` | `scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string, any, any>; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
+| `scope` | `scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string, any, any>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner (the one entity every relationship into it comes from, whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "Workflow not added yet", and of the Changes scope of a comparison without changes (`NoChanges`): "No workflow changes". Without it, "Not added yet" and "No changes". |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
@@ -6587,7 +6670,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

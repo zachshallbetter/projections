@@ -33,32 +33,25 @@ test("the starter renderer keeps a data field named label apart from the card's 
   await expect(card('action:store').locator('.pk-field').filter({hasText: 'label'})).toContainText('Keep')
 })
 
-test('the starter renderer lays out only what the Changes scope shows, and a modified card keeps its links', async ({page, inspector}) => {
-  // The added payments service and its fraud job, without the unchanged Orders service and the call to it.
+test('the starter renderer lays out only what the Changes scope shows', async ({page, inspector}) => {
+  // The split's changes, without the unchanged Orders service and the call to it.
+  const changes = [
+    'service:checkout',
+    'service:billing',
+    'service:payments',
+    'job:fraud',
+    'calls:checkout->billing',
+    'calls:checkout->payments',
+    'calls:payments->fraud',
+  ]
   const stage = await openStage(page, inspector, {
     scenario: 'renderer/split',
     comparisonMode: 'diff',
-    filter: {query: '', changesOnly: true, ids: null, scope: ['service:payments', 'job:fraud', 'calls:payments->fraud']},
+    filter: {query: '', changesOnly: true, ids: null, scope: changes},
   })
   const card = (id: string) => stage.frame.locator(`[data-entity-id="${id}"]`)
   await expect(card('service:payments')).toBeVisible()
   await expect(card('service:orders')).toHaveCount(0)
-  // The split's changes: checkout is modified, so its unchanged call to Orders and Orders itself show as context.
-  await stage.filter({
-    query: '',
-    changesOnly: true,
-    ids: null,
-    scope: [
-      'service:checkout',
-      'service:billing',
-      'service:payments',
-      'job:fraud',
-      'calls:checkout->billing',
-      'calls:checkout->payments',
-      'calls:payments->fraud',
-    ],
-  })
-  await expect(card('service:orders')).toBeVisible()
   await stage.filter({query: '', changesOnly: false, ids: null, scope: null})
   await expect(card('service:orders')).toBeVisible()
 })
