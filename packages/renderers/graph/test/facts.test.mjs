@@ -12,6 +12,7 @@ import {
   factControls,
   factFields,
   fieldPointer,
+  basisFields,
   cardChanges,
   fieldWords,
   parallelKinds,
@@ -230,9 +231,11 @@ test('highlights come first and tags last, each in its own tone', () => {
 
 test("a modified card names the data changes it doesn't mark itself in plain words, and counts bulky ones", async () => {
   const unit = data => ({id: 'u', kind: 'crate', label: 'u', data})
-  const objects = {capabilityModules: {fs: ['src/a']}, more: {x: 1}, other: {y: 1}}
+  // Objects that changed in more places than a card shows (three each).
+  const three = value => ({a: value, b: value, c: value})
+  const objects = {capabilityModules: three('src/a'), more: three(1), other: three(1)}
   const unitBefore = extraction([unit({tokens: 4000, runs: ['cli'], testTokens: 12000, ...objects})], [])
-  const changed = {capabilityModules: {fs: ['src/b']}, more: {x: 2}, other: {y: 2}}
+  const changed = {capabilityModules: three('src/b'), more: three(2), other: three(2)}
   const unitAfter = extraction([unit({tokens: 5000, runs: ['cli', 'wasm'], testTokens: 14000, ...changed})], [])
   const row = comparisonModel(unitBefore, unitAfter, await engine.compare(unitBefore, unitAfter)).entities[0]
   // The size and the tags are drawn on the card (`4K → 5K`, a gained tag); a number reads compactly; of three objects,
@@ -243,7 +246,7 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
     {key: '2 more fields changed', before: '', after: '', summary: true},
   ])
   // One or two objects are named.
-  const twoObjects = extraction([unit({tokens: 5000, runs: ['cli'], testTokens: 12000, ...objects, more: {x: 2}, other: {y: 2}})], [])
+  const twoObjects = extraction([unit({tokens: 5000, runs: ['cli'], testTokens: 12000, ...objects, more: three(2), other: three(2)})], [])
   const named = comparisonModel(twoObjects, unitAfter, await engine.compare(twoObjects, unitAfter)).entities[0]
   assert.deepEqual(cardChanges(named, ['tokens', 'runs', 'testTokens'], 'en'), [
     {key: 'capability modules changed', before: '', after: '', summary: true},
@@ -277,9 +280,34 @@ test("a modified card names the data changes it doesn't mark itself in plain wor
   const typedAfter = extraction([unit({payload: [1]})], [])
   const typed = comparisonModel(typedBefore, typedAfter, await engine.compare(typedBefore, typedAfter)).entities[0]
   assert.deepEqual(cardChanges(typed, [], 'en'), [{key: 'payload', before: '["1"]', after: '[1]', prose: true}])
+  // An object that changed in one or two places shows each place with its old and new values, as a list does.
+  const eventBefore = extraction([unit({payload: {'Ordering.API': '', 'Payment.API': ''}, owner: {team: 'a', site: 'x'}})], [])
+  const eventAfter = extraction([unit({payload: {'Ordering.API': '', 'Payment.API': 'int OrderId'}, owner: {team: 'b'}})], [])
+  const event = comparisonModel(eventBefore, eventAfter, await engine.compare(eventBefore, eventAfter)).entities[0]
+  assert.deepEqual(cardChanges(event, [], 'en'), [
+    {key: 'owner.site', before: 'x'},
+    {key: 'owner.team', before: 'a', after: 'b'},
+    {key: 'payload.Payment.API', before: '', after: 'int OrderId'},
+  ])
+  // A generated value's basis, whose parts are hashes, is only named however few of its places changed.
+  const basis = input => ({input: `sha256:${input}`, model: 'fake@1'})
+  const summaryBefore = {
+    ...extraction([unit({summary: 'a', summaryBasis: basis('1')})], []),
+    volatile: [{kinds: ['crate'], path: '/data/summary', generated: true, basis: '/data/summaryBasis'}],
+  }
+  const summaryAfter = {...summaryBefore, entities: [unit({summary: 'b', summaryBasis: basis('2')})]}
+  const summarized = comparisonModel(summaryBefore, summaryAfter, await engine.compare(summaryBefore, summaryAfter))
+  assert.deepEqual(basisFields(summarized, summarized.entities[0]), ['summaryBasis'])
+  assert.deepEqual(
+    cardChanges(summarized.entities[0], [], 'en', basisFields(summarized, summarized.entities[0])).map(line => line.key),
+    ['summary', 'summary basis changed'],
+  )
   assert.equal(fieldWords('provedFunctions'), 'proved functions')
   assert.equal(fieldWords('max_retry-count'), 'max retry count')
   assert.equal(fieldWords('HTTPStatus'), 'http status')
+  // A name that isn't an identifier is already words, or names something: it keeps its case.
+  assert.equal(fieldWords('payload in Payment.API'), 'payload in Payment.API')
+  assert.equal(fieldWords('Payment.API'), 'Payment.API')
 })
 
 test('a changed large number reads as precisely as it takes to differ, never `1.8T → 1.8T`', async () => {

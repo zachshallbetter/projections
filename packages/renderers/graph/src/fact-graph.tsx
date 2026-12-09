@@ -5,7 +5,17 @@ import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {RendererControl, SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {cardChanges, cardFacts, drawnKinds, factControls, factFields, parallelKinds, pointerField, withRelationships} from './facts.js'
+import {
+  basisFields,
+  cardChanges,
+  cardFacts,
+  drawnKinds,
+  factControls,
+  factFields,
+  parallelKinds,
+  pointerField,
+  withRelationships,
+} from './facts.js'
 
 /**
  * A graph whose cards can show a data field's text as a subtitle, the icon a field names before their kind, and its values as badges or labels, be sized by a
@@ -58,8 +68,8 @@ export function FactGraph(
   // Diff mode: a modified card's changed data fields, except those the card itself marks as changed.
   const changedFields = useMemo(() => {
     const pointers = [sizeBy, badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
-    return (row: EntityChange<Entity>) => cardChanges(row, pointers, locale)
-  }, [sizeBy, badges, labels, highlights, tags, locale])
+    return (row: EntityChange<Entity>) => cardChanges(row, pointers, locale, basisFields(model, row))
+  }, [sizeBy, badges, labels, highlights, tags, locale, model])
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])
   useLegend(props.reportLegend, facts.legend)
