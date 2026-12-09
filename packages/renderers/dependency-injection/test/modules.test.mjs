@@ -7,9 +7,9 @@ import {stepEmphasis} from '@githubnext/projections-renderer-kit'
 import {diMetrics} from '../node_modules/.cache/test/geometry.js'
 import {foldId, foldModules, moduleOfType} from '../node_modules/.cache/test/modules.js'
 import {moduleFrames} from '../node_modules/.cache/test/module-frames.js'
-import {diUnion} from '../node_modules/.cache/test/union.js'
+import {diComposition, diUnion} from '../node_modules/.cache/test/union.js'
 import {DependencyInjectionRenderer} from '../node_modules/.cache/test/renderer.js'
-import {compared} from './engine.mjs'
+import {compared, extractionModel} from './engine.mjs'
 import {largePair} from './large.mjs'
 
 const noop = () => undefined
@@ -41,6 +41,24 @@ test('above the threshold, each module draws its units near the changes and fold
   assert.deepEqual(opened.groups.get('b'), ['b1', 'b2'])
   // Grouped, it would still draw more cards than the limit: drawn as before.
   assert.equal(foldModules(ids, moduleOf, changed, links, new Set(), 5, 3).groups.size, 0)
+  // Within the limit as it first opens, it stays grouped once the person opens a module past it.
+  const past = foldModules(ids, moduleOf, changed, links, new Set([foldId('a'), foldId('b')]), 5, 5)
+  assert.deepEqual([...past.groups.keys()], ['a', 'b'])
+})
+
+test('a comparison that groups nothing keeps every link, and an extraction alone never folds', async () => {
+  const {before, after} = largePair({modules: 4, perModule: 25, changes: 3, hubs: 1})
+  const {model} = await compared(before, after)
+  const small = diUnion(model)
+  assert.equal(small.folds.size, 0)
+  assert.deepEqual(
+    small.links.map(({key}) => key),
+    diComposition(model).links.map(({key}) => key),
+  )
+  const large = largePair({modules: 8, perModule: 25, changes: 3, hubs: 0}).after
+  const alone = diUnion(extractionModel(large))
+  assert.ok(alone.total > 150)
+  assert.equal(alone.folds.size + alone.groups.size, 0)
 })
 
 /** A NestJS-shaped container of 8 modules of 25 providers, 3 of them changed: most of its modules untouched. */

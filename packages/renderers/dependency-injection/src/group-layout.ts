@@ -20,7 +20,7 @@ interface Block {
 
 function block(model: DiModel, ids: readonly string[], height: number, arrows: readonly DiArrow[]): Block {
   const members = new Set(ids)
-  const inside = <T extends {from: string; to: string}>(item: T) => members.has(item.from) && members.has(item.to)
+  const inside = (item: {from: string; to: string}) => members.has(item.from) && members.has(item.to)
   const positions = layoutDiModel(
     {units: model.units.filter(unit => members.has(unit.id)), links: model.links.filter(inside)},
     height,

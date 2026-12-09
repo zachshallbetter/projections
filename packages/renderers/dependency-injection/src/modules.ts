@@ -89,8 +89,8 @@ function nearChanges(changed: ReadonlySet<string>, links: readonly {from: string
  * frame of its own, with its units near the changes (`nearChanges`) and one card folding the rest of it; a module with
  * none of its units near a change folds into one card, outside any frame. A module the person opened (`open`, by its
  * fold card's ID) is drawn whole. Units in no module are drawn as they are, never folded nor framed. At or below the
- * threshold nothing folds or groups, and the composition is drawn as before; so it is when the grouping would still
- * draw more than `limit` cards (`diGroupLimit`).
+ * threshold nothing folds or groups, and the composition is drawn as before; so it is when the grouping, before the
+ * person opens anything, would still draw more than `limit` cards (`diGroupLimit`).
  */
 export function foldModules(
   ids: readonly string[],
@@ -109,18 +109,22 @@ export function foldModules(
   }
   if (!modules.size) return none()
   const near = nearChanges(changed, links)
-  const result = none()
-  for (const module of [...modules.keys()].toSorted(compareIds)) {
-    const members = modules.get(module)!
-    const id = foldId(module)
-    const shown = open.has(id) ? members : members.filter(member => near.has(member))
-    const folded = members.filter(member => !shown.includes(member))
-    if (folded.length) {
-      result.folds.set(id, {id, module, members: folded, partial: shown.length > 0})
-      for (const member of folded) result.foldOf.set(member, id)
+  const fold = (opened: ReadonlySet<string>): DiModuleFolds => {
+    const result = none()
+    for (const [module, members] of [...modules].toSorted(([a], [b]) => compareIds(a, b))) {
+      const id = foldId(module)
+      const shown = opened.has(id) ? members : members.filter(member => near.has(member))
+      const folded = members.filter(member => !shown.includes(member))
+      if (folded.length) {
+        result.folds.set(id, {id, module, members: folded, partial: shown.length > 0})
+        for (const member of folded) result.foldOf.set(member, id)
+      }
+      if (shown.length) result.groups.set(module, folded.length ? [...shown, id] : shown)
     }
-    if (shown.length) result.groups.set(module, folded.length ? [...shown, id] : shown)
+    return result
   }
-  const cards = ids.length - result.foldOf.size + result.folds.size
-  return cards > limit ? none() : result
+  // Whether to group is decided as it first opens, so opening a module never ungroups the rest.
+  const first = fold(new Set())
+  if (ids.length - first.foldOf.size + first.folds.size > limit) return none()
+  return open.size ? fold(open) : first
 }

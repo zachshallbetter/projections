@@ -1,5 +1,5 @@
 import {useId, useMemo, useRef, useState, type CSSProperties} from 'react'
-import {FoldCard, ModuleFrames} from './module-cards.js'
+import {FoldCards, ModuleFrames} from './module-cards.js'
 import {moduleFrames} from './module-frames.js'
 import {openedModules, useOpenModules} from './open-modules.js'
 import {
@@ -501,11 +501,10 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
           style={{width: bounds.width * scale, height: bounds.height * scale, visibility: scale ? undefined : 'hidden'}}
         >
           <ModuleFrames frames={frames} onFold={foldAgain} />
-          {units.map((unit, index) => {
-            const fold = diff.folds.get(unit.id)
-            return fold ? (
-              <FoldCard key={unit.id} unit={unit} fold={fold} onOpen={openFold} />
-            ) : (
+          <FoldCards units={units} folds={diff.folds} top={unit => unit.y - halfHeight} onOpen={openFold} />
+          {units
+            .filter(unit => !diff.folds.has(unit.id))
+            .map((unit, index) => (
               <DiffCard
                 key={unit.id}
                 unit={unit}
@@ -517,8 +516,7 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
                 inset={emphasisInset(borders)}
                 fillInset={emphasisInset(borders) + borders.strong / 2}
               />
-            )
-          })}
+            ))}
           {links.map(link => (
             <LinkView
               key={link.key}

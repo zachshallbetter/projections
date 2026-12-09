@@ -67,3 +67,17 @@ export const moduleFrameMetrics = {pad: 16, header: 32, gap: 48}
  * the image `--png` draws are, so a container of many modules is a block of them rather than a column or a strip.
  */
 export const moduleShelfAspect = 1.6
+
+/**
+ * A folded module's card's stack, how far it shows behind the card, down and right, in card units; and where an open
+ * module's frame label sits in its band, from the frame's top left: the kit's compound boundary heading's.
+ */
+export const foldStackOffset = 6
+export const moduleFrameLabel = {x: 16, baseline: 22}
+
+/**
+ * Room round a composition's cards and frames inside the stage's own padding, in card units, and the box it fits
+ * when it has no cards.
+ */
+export const compositionMargin = 28
+export const emptyComposition = {x: 0, y: 0, width: 960, height: 420}

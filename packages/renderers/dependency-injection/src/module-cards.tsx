@@ -5,15 +5,13 @@ import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {cardCornerRadius} from '@githubnext/projections-renderer-kit/react'
 import {surfaceMark} from '@githubnext/projections-renderer-kit'
 import {activate, truncate} from './card.js'
+import {foldStackOffset, moduleFrameLabel} from './constants.js'
 import {advance, diMetrics, halfWidth, kindBaseline, labelBaseline, lineRoom, sansAdvance, textX} from './geometry.js'
 import type {ModuleFrame} from './module-frames.js'
 import type {DiFold} from './modules.js'
 
-/** How far a folded module's card's stack shows behind it, down and right, in card units. */
-const stackOffset = 6
-
-/** Where a frame's label sits in its band, from the frame's top left: the kit's compound boundary heading's. */
-const frameLabel = {x: 16, baseline: 22}
+/** What a frame's label says before the module's name. */
+const frameHeading = 'Module '
 
 /** What a fold card says it holds: `50 unchanged registrations`. */
 export function foldCount(count: number): string {
@@ -39,9 +37,16 @@ export function ModuleFrames({frames, onFold}: {frames: readonly ModuleFrame[]; 
         return (
           <g key={frame.module} className="di-module" data-module={frame.module} {...surfaceMark('group')}>
             <rect className="di-module-frame" x={frame.x} y={frame.y} width={frame.width} height={frame.height} />
-            <text className="node-label di-module-label" x={frame.x + frameLabel.x} y={frame.y + frameLabel.baseline} {...folds}>
-              Module{' '}
-              <tspan {...identifier}>{truncate(frame.module, Math.floor((frame.width - 2 * frameLabel.x) / advance.contract) - 7)}</tspan>
+            <text
+              className="node-label di-module-label"
+              x={frame.x + moduleFrameLabel.x}
+              y={frame.y + moduleFrameLabel.baseline}
+              {...folds}
+            >
+              {frameHeading}
+              <tspan {...identifier}>
+                {truncate(frame.module, Math.floor((frame.width - 2 * moduleFrameLabel.x) / advance.contract) - frameHeading.length)}
+              </tspan>
             </text>
           </g>
         )
@@ -56,11 +61,12 @@ export function ModuleFrames({frames, onFold}: {frames: readonly ModuleFrame[]; 
  * already, says only how many.
  */
 export function FoldCard({
-  unit: {id, x, y, height},
+  unit: {id, x, top: cardTop, height},
   fold: {module, members, partial},
   onOpen,
 }: {
-  unit: {id: string; x: number; y: number; height: number}
+  /** Where it is drawn: its centre across, its top edge (its routing box's), its height. */
+  unit: {id: string; x: number; top: number; height: number}
   fold: DiFold
   onOpen: (fold: string) => void
 }) {
@@ -69,7 +75,7 @@ export function FoldCard({
   const [kind, label, detail] = partial ? ['Folded', foldCount(count), undefined] : ['Module', module, foldCount(count)]
   return (
     <g
-      transform={`translate(${x} ${y})`}
+      transform={`translate(${x} ${cardTop + height / 2})`}
       className="di-card di-fold"
       data-unit-id={id}
       data-projections-unit=""
@@ -86,8 +92,8 @@ export function FoldCard({
     >
       <rect
         className="di-fold-stack"
-        x={-halfWidth + stackOffset}
-        y={top + stackOffset}
+        x={-halfWidth + foldStackOffset}
+        y={top + foldStackOffset}
         width={diMetrics.width}
         height={height}
         rx={cardCornerRadius}
@@ -114,4 +120,24 @@ export function FoldCard({
       )}
     </g>
   )
+}
+
+/** The fold cards among `units`, each drawn from the top edge `top` gives it (its routing box's), opening its module. */
+export function FoldCards<Unit extends {id: string; x: number; height: number}>({
+  units,
+  folds,
+  top,
+  onOpen,
+}: {
+  units: readonly Unit[]
+  folds: ReadonlyMap<string, DiFold>
+  top: (unit: Unit) => number
+  onOpen: (fold: string) => void
+}) {
+  return units.flatMap(unit => {
+    const fold = folds.get(unit.id)
+    return fold
+      ? [<FoldCard key={unit.id} unit={{id: unit.id, x: unit.x, top: top(unit), height: unit.height}} fold={fold} onOpen={onOpen} />]
+      : []
+  })
 }

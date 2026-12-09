@@ -1,18 +1,13 @@
 // How a transition is framed: each open module's frame, and the box the stage fits, round both endpoints' cards.
+import {compositionMargin as margin, emptyComposition as emptyBounds} from './constants.js'
 import {halfWidth, diMetrics} from './geometry.js'
 import {moduleFrames, type Box, type ModuleFrame} from './module-frames.js'
 import {openedModules} from './open-modules.js'
 import type {DiTransition} from './transition.js'
 
-/** Room round the composition's cards and frames, in card units, inside the stage's own padding. */
-const margin = 28
-
-/** The composition's box when it has no cards. */
-const emptyBounds: Box = {x: 0, y: 0, width: 960, height: 420}
-
 /**
  * Each open module's frame (`moduleFrames`) round both endpoints' cards, so a frame never resizes while scrubbing, and
- * the box round every card and frame, `margin` out, which the stage fits; `open` names the modules the person opened.
+ * the box round every card and frame, `compositionMargin` out, which the stage fits; `open` names the modules the person opened.
  */
 export function transitionFraming(transition: DiTransition, open: ReadonlySet<string>): {frames: ModuleFrame[]; bounds: Box} {
   const boxes = transition.endpoints.units.map((unit): [string, Box] => [

@@ -206,7 +206,7 @@ function foldUnit(fold: DiFold, units: ReadonlyMap<string, DiUnit>): DiUnit {
  * The composition with each fold's units drawn as its card (`foldModules`): the units drawn, every revision's units and
  * the folds' cards (the units folded stay, for what a card lists of the dependencies it gained or lost), and each link
  * moved onto the card of a unit it joins that is folded, once per pair of cards, side and change, and none inside a
- * fold or between two.
+ * fold or between two; a link between units drawn as they are is kept as it is.
  */
 function folded(composition: DiComposition, modules: DiModuleFolds) {
   const {foldOf, folds} = modules
@@ -216,12 +216,14 @@ function folded(composition: DiComposition, modules: DiModuleFolds) {
   const seen = new Set<string>()
   const links = composition.links.flatMap((item): UnionLink[] => {
     const [from, to] = [drawnAs(item.link.from), drawnAs(item.link.to)]
-    const key = `${from}→${to}:${item.side}:${item.status}`
+    if (from === item.link.from && to === item.link.to) return [item]
     // Between two folds a link is always unchanged (`changedCards` draws both ends of any change): the wiring among
-    // folded units isn't drawn, so the arrows left are the ones that place the changes in their modules.
+    // folded units isn't drawn, so the arrows left are the ones that place the changes in their modules. Links moved
+    // onto a fold are drawn once for each pair of cards, side and change.
+    const key = `${from}→${to}:${item.side}:${item.status}`
     if (from === to || seen.has(key) || (folds.has(from) && folds.has(to))) return []
     seen.add(key)
-    return [from === item.link.from && to === item.link.to ? item : {...item, link: {...item.link, from, to}}]
+    return [{...item, link: {...item.link, from, to}}]
   })
   return {
     ids: [...composition.ids.filter(id => !foldOf.has(id)), ...folds.keys()],
@@ -251,14 +253,21 @@ export function diUnion(
   const {ids: every, statuses: everyStatus, links: unfoldedLinks, relationshipStatus, entityRows} = composition
   const oneSided = unfoldedLinks.filter(item => item.side !== 'both')
   const changed = changedCards(every, everyStatus, unfoldedLinks)
-  const unitOf = (id: string) => (composition.after.get(id) ?? composition.before.get(id))!
-  const modules = foldModules(
-    every,
-    id => unitModule(unitOf(id), entityRows),
-    changed,
-    unfoldedLinks.map(({link}) => link),
-    open,
-  )
+  const unitOf = (id: string) => composition.after.get(id) ?? composition.before.get(id)
+  // Only a comparison folds: an extraction alone has no changes to find, and draws its whole graph.
+  const modules =
+    model.mode === 'comparison'
+      ? foldModules(
+          every,
+          id => {
+            const unit = unitOf(id)
+            return unit && unitModule(unit, entityRows)
+          },
+          changed,
+          unfoldedLinks.map(({link}) => link),
+          open,
+        )
+      : foldModules([], () => undefined, changed, [])
   const {ids: foldedIds, before: beforeUnits, after: afterUnits, statuses, links: everyLink, composed} = folded(composition, modules)
   const {ids, changesLeftOut} = diCap(
     foldedIds,
@@ -270,7 +279,7 @@ export function diUnion(
   const links = everyLink.filter(({link}) => drawn.has(link.from) && drawn.has(link.to))
   const groups = new Map([...modules.groups].map(([module, members]) => [module, members.filter(id => drawn.has(id))] as const))
   // Laid out with room for the arrows drawn, each with its change, which decides the ports it leaves from.
-  const layoutModel = {units: ids.map(id => (afterUnits.get(id) ?? beforeUnits.get(id))!), links: composed}
+  const layoutModel = {units: ids.flatMap(id => afterUnits.get(id) ?? beforeUnits.get(id) ?? []), links: composed}
   const arrows = links.map(({key, link, status}) => ({key, from: link.from, to: link.to, status}))
   const positions = groups.size
     ? layoutDiGroups(layoutModel, groups, height ?? diMetrics.height, arrows)

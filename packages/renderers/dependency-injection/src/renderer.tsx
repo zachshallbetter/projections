@@ -56,7 +56,7 @@ import {
 import {DiffView, unitStatusParts} from './diff.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import {unitFacets} from './facets.js'
-import {FoldCard, ModuleFrames} from './module-cards.js'
+import {FoldCards, ModuleFrames} from './module-cards.js'
 import {transitionFraming} from './transition-framing.js'
 import {useOpenModules} from './open-modules.js'
 import {ListingCard} from './listing-card.js'
@@ -511,11 +511,10 @@ function TransitionView({
             style={{width: bounds.width * scale, height: bounds.height * scale, visibility: scale ? undefined : 'hidden'}}
           >
             <ModuleFrames frames={frames} onFold={foldAgain} />
-            {units.map((unit, index) => {
-              const fold = transition.folds.get(unit.id)
-              return fold ? (
-                <FoldCard key={unit.id} unit={unit} fold={fold} onOpen={openFold} />
-              ) : (
+            <FoldCards units={units} folds={transition.folds} top={unit => unit.y - transition.height / 2} onOpen={openFold} />
+            {units
+              .filter(unit => !transition.folds.has(unit.id))
+              .map((unit, index) => (
                 <Card
                   key={unit.id}
                   frame={unit}
@@ -528,8 +527,7 @@ function TransitionView({
                   emphasis={emphasize(unit, transition.stepRow(unit.id))}
                   emphasize={emphasize}
                 />
-              )
-            })}
+              ))}
             {links.map(link => (
               <LinkView
                 key={link.key}
