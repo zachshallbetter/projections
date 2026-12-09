@@ -43,6 +43,14 @@ test('past its limit, the cap keeps the changes, then the units they link to, th
   assert.equal(diCap(ids, changed, links, 4).total, 6)
 })
 
+test('the cap keeps the units of a module the person opened after the changes, and counts only changes left out', () => {
+  // `z` changed; `a1` to `a3` are an opened module's, linked to nothing.
+  const ids = ['a1', 'a2', 'a3', 'z']
+  const cap = diCap(ids, new Set(['z']), [], 2, new Set(['a1', 'a2', 'a3']))
+  assert.deepEqual(cap.ids, ['a1', 'z'])
+  assert.equal(cap.changesLeftOut, 0)
+})
+
 test('the cap leaves out changes only when they alone are more than its limit, and counts them', () => {
   const ids = ['a', 'b', 'c', 'd']
   const cap = diCap(ids, new Set(ids), [{from: 'd', to: 'a'}], 2)

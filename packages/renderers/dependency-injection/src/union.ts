@@ -223,14 +223,15 @@ export function diUnion(
       : foldModules([], () => undefined, changed, [])
   for (const fold of modules.folds.values()) fold.registrations = registrationsOf(fold.members, unitOf)
   const {ids: foldedIds, before: beforeUnits, after: afterUnits, statuses, links: everyLink, composed} = folded(composition, modules)
-  // An opened module's units are kept ahead of the other unchanged ones, and one the cap leaves out whole is drawn
-  // folded again, so it can still be found and opened or folded (`keepOpened`).
+  // An opened module's units are kept after the changes and ahead of the other unchanged ones, and one the cap leaves
+  // out whole is drawn folded again, so it can still be found and opened or folded (`keepOpened`).
   const openedUnits = [...modules.groups].filter(([module]) => open.has(foldId(module))).flatMap(([, members]) => members)
   const capped = diCap(
     foldedIds,
-    new Set([...changed, ...openedUnits]),
+    changed,
     everyLink.map(({link}) => link),
     limit,
+    new Set(openedUnits),
   )
   const {ids, folds} = keepOpened(capped.ids, modules, open, unitOf)
   const changesLeftOut = capped.changesLeftOut
