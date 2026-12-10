@@ -415,7 +415,7 @@ test('a label in words is sans, code monospace, and a row keeps one font across 
 })
 
 test('a short name in words is set in words; a command, query, constant or identifier stays code', () => {
-  for (const text of ['Clean Log Directory', 'Every 6 h', 'Daily at 3:00', 'Refresh upcoming and missing episodes', "Scan Media Library"]) {
+  for (const text of ['Clean Log Directory', 'Every 6 h', 'Daily at 3:00', 'Refresh upcoming and missing episodes', 'Scan Media Library']) {
     assert.equal(readsAsWords(text), true, text)
   }
   for (const text of [
