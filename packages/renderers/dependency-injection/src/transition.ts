@@ -3,7 +3,7 @@ import {smoothstep, stepProgress, unscheduledWindow, type ComparisonModel, type 
 import {diMetrics} from './geometry.js'
 import {lifetimePattern, markSpan, morphPattern, type LifetimePattern} from './lifetime-mark.js'
 import type {DiUnit, Lifetime} from './model.js'
-import {diUnion} from './union.js'
+import {diUnion, type DiUnion} from './union.js'
 
 export interface DiUnitFrame {
   id: string
@@ -64,6 +64,8 @@ export interface DiTransition {
   linkStepRow: (key: string) => string
   /** Every card's height (see `diCardHeight`). */
   height: number
+  /** How far a unit's own step has gone at `progress`, 0 to 1, eased: what moves it, wherever its step is. */
+  stepLocal: (id: string, progress: number) => number
 }
 
 /**
@@ -84,8 +86,10 @@ export function createDiTransition(
   schedule: readonly ScheduledStep[] = [],
   /** Every card's height: a comparison's reserves the status footer (see `diCardHeight`). */
   height: number = diMetrics.height,
+  /** The composition, when the caller has it already (`diUnion` for these cards). */
+  composition: DiUnion = diUnion(model, height),
 ): DiTransition {
-  const {before: beforeUnits, after: afterUnits, ids, total, changesLeftOut, positions, statuses, links: union} = diUnion(model, height)
+  const {before: beforeUnits, after: afterUnits, ids, total, changesLeftOut, positions, statuses, links: union} = composition
   const stepOf = new Map<string, ScheduledStep>()
   for (const step of schedule) for (const id of [...step.entities, ...step.relationships]) stepOf.set(id, step)
   // The part whose step brings, takes or changes each unit (its emphasis follows the same step).
@@ -170,6 +174,7 @@ export function createDiTransition(
   const endpointLinks = new Map([...start.links, ...end.links].map(link => [link.key, link]))
   return Object.assign(frame, {
     stepRow: (id: string) => unitPart.get(id) ?? id,
+    stepLocal: (id: string, progress: number) => smoothstep(stepProgress(unitWindow.get(id) ?? unscheduledWindow, progress)),
     linkStepRow: (key: string) => linkRow.get(key) ?? key,
     height,
     endpoints: {units: [...start.units, ...end.units], links: [...endpointLinks.values()]},

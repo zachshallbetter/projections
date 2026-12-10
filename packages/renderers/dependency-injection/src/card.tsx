@@ -34,6 +34,7 @@ import type {DiLinkFrame} from './transition.js'
 import {advance, rightX, textGap, textX} from './geometry.js'
 import {lifetimeBlocks, lifetimeMark, type LifetimePattern} from './lifetime-mark.js'
 import {arrivalPorts, departurePorts} from './ports.js'
+import {captivePaint} from './captive.js'
 import {diPadding} from './constants.js'
 export {diPadding} from './constants.js'
 
@@ -228,11 +229,22 @@ export function routeLinks(
   return new Map(links.map(link => [link.key, route(link, tracks.get(link.key) ?? [], lanes.get(link.key) ?? 0)] as const))
 }
 
+/**
+ * A link's paint: the kit's edge paint for its change, or, as far as it is captive (`captive`, 0 to 1, the lifetime
+ * bands' `isCaptive`), the captive hue at the strong width, whatever its change (`captivePaint`).
+ */
+export function linkPaint(link: DiLinkFrame, emphasis: number, captive = 0): {stroke: string; strokeWidth: string} {
+  const paint = edgePaint(link, emphasis, graphEdgeWeight)
+  return captive <= 0 ? paint : captivePaint(paint, captive, graphEdgeWeight)
+}
+
 /** Each link's origin dot, for the kit's `EdgeOrigins`: where its route starts, in its line's color as drawn now. */
 export function linkOrigins(
   links: readonly DiLinkFrame[],
   routes: ReadonlyMap<string, {start: Point}>,
   emphasisOf: (link: DiLinkFrame) => number,
+  /** How captive each link is (`linkPaint`); none by default. */
+  captiveOf?: (link: DiLinkFrame) => number,
 ): EdgeOrigin[] {
   return links.flatMap(link => {
     const route = routes.get(link.key)
@@ -243,7 +255,8 @@ export function linkOrigins(
             id: link.id,
             start: route.start,
             opacity: link.opacity,
-            stroke: edgePaint(link, emphasisOf(link), graphEdgeWeight).stroke,
+            stroke: (captiveOf ? linkPaint(link, emphasisOf(link), captiveOf(link)) : edgePaint(link, emphasisOf(link), graphEdgeWeight))
+              .stroke,
           },
         ]
       : []
@@ -251,10 +264,24 @@ export function linkOrigins(
 }
 
 /** A link's line, in its paint, with its arrowhead (the marker its `LinkView` defines, `arrowId`). */
-function LinkLine({link, d, arrowId, emphasis, diff}: {link: DiLinkFrame; d: string; arrowId: string; emphasis: number; diff: boolean}) {
+function LinkLine({
+  link,
+  d,
+  arrowId,
+  emphasis,
+  diff,
+  captive,
+}: {
+  link: DiLinkFrame
+  d: string
+  arrowId: string
+  emphasis: number
+  diff: boolean
+  captive?: number | undefined
+}) {
   const dashed = (diff || emphasis > 0.01) && link.status === 'removed'
   return (
-    <g style={edgePaint(link, emphasis, graphEdgeWeight)}>
+    <g style={captive === undefined ? edgePaint(link, emphasis, graphEdgeWeight) : linkPaint(link, emphasis, captive)}>
       <path
         d={d}
         data-projections-edge="line"
@@ -278,12 +305,14 @@ export function RaisedLinkView({
   markerId,
   emphasis,
   diff = false,
+  captive,
 }: {
   link: DiLinkFrame
   route: LinkRoute
   markerId: string
   emphasis: number
   diff?: boolean
+  captive?: number | undefined
 }) {
   return (
     <g
@@ -293,7 +322,7 @@ export function RaisedLinkView({
       data-projections-ring-with={link.id}
       {...surfaceMark('route')}
     >
-      <LinkLine link={link} d={route.d} arrowId={edgeMarkerId(markerId, link.key)} emphasis={emphasis} diff={diff} />
+      <LinkLine link={link} d={route.d} arrowId={edgeMarkerId(markerId, link.key)} emphasis={emphasis} diff={diff} captive={captive} />
     </g>
   )
 }
@@ -306,6 +335,7 @@ export function RaisedLinks({
   ringed,
   emphasisOf,
   diff = false,
+  captiveOf,
 }: {
   links: readonly DiLinkFrame[]
   routes: ReadonlyMap<string, LinkRoute>
@@ -313,13 +343,25 @@ export function RaisedLinks({
   ringed: readonly (string | null)[]
   emphasisOf: (link: DiLinkFrame) => number
   diff?: boolean
+  /** How captive each link is (`linkPaint`); none by default. */
+  captiveOf?: ((link: DiLinkFrame) => number) | undefined
 }) {
   return (
     <g className="graph-links-raised" aria-hidden="true">
       {raisedEdges(links, link => link, ringed).flatMap(link => {
         const route = routes.get(link.key)
         return route
-          ? [<RaisedLinkView key={link.key} link={link} route={route} markerId={markerId} emphasis={emphasisOf(link)} diff={diff} />]
+          ? [
+              <RaisedLinkView
+                key={link.key}
+                link={link}
+                route={route}
+                markerId={markerId}
+                emphasis={emphasisOf(link)}
+                diff={diff}
+                captive={captiveOf?.(link)}
+              />,
+            ]
           : []
       })}
     </g>
@@ -341,6 +383,8 @@ export function LinkView({
   selectedId,
   onSelect,
   diff = false,
+  captive,
+  note,
 }: {
   link: DiLinkFrame
   route: LinkRoute
@@ -350,10 +394,14 @@ export function LinkView({
   selectedId: string | null
   onSelect: (id: string) => void
   diff?: boolean
+  /** How captive the link is (`linkPaint`), in the lifetime bands. */
+  captive?: number | undefined
+  /** More for its accessible name and tooltip: why it is captive. */
+  note?: string | undefined
 }) {
   const selectControl = useSelectControl()
   const {d, start, end} = route
-  const paint = edgePaint(link, emphasis, graphEdgeWeight)
+  const paint = captive === undefined ? edgePaint(link, emphasis, graphEdgeWeight) : linkPaint(link, emphasis, captive)
   const arrowId = edgeMarkerId(markerId, link.key)
   const kind = link.alias ? 'alias' : link.resolution ? 'runtime resolution' : 'constructor dependency'
   const part = diff && link.key.endsWith(':before') ? ', old endpoints' : diff && link.key.endsWith(':after') ? ', new endpoints' : ''
@@ -378,7 +426,7 @@ export function LinkView({
         className="edge-hit"
         role="button"
         tabIndex={0}
-        aria-label={`Inspect ${kind}${link.parameter ? ` ${link.parameter}` : ''}, ${describeChange(link)}${part}`}
+        aria-label={`Inspect ${kind}${link.parameter ? ` ${link.parameter}` : ''}, ${describeChange(link)}${part}${note ? `, ${note}` : ''}`}
         {...selectControl(selectedId === link.id)}
         onClick={() => onSelect(link.id)}
         onKeyDown={event => activate(event, () => onSelect(link.id))}
@@ -389,9 +437,10 @@ export function LinkView({
             : link.resolution
               ? 'runtime service resolution'
               : `${link.parameter ? `${link.parameter}: ` : ''}constructor dependency`}
+          {note ? `, ${note}` : null}
         </title>
       </path>
-      <LinkLine link={link} d={d} arrowId={arrowId} emphasis={emphasis} diff={diff} />
+      <LinkLine link={link} d={d} arrowId={arrowId} emphasis={emphasis} diff={diff} captive={captive} />
       {labelled && (!!link.parameter || link.resolution || link.alias) && (
         <text
           x={(start.x + end.x) / 2}
