@@ -179,6 +179,7 @@ export type ProbeCall =
   | 'stageInsets'
   | 'statusRoom'
   | 'cardInsets'
+  | 'headerCounts'
   | 'accents'
   | 'dashes'
   | 'frames'
@@ -600,6 +601,23 @@ export interface StageInsetsMeasurement {
   fitted?: string
 }
 
+/**
+ * A counted element (probe call `headerCounts`): one whose header shows how many items it lists
+ * (`data-projections-count`), and how many it visibly lists.
+ */
+export interface HeaderCount {
+  /** The counted element, described. */
+  element: string
+  /** Its heading's text, or its accessible label. */
+  title: string
+  /** The count it declares, which its header shows. */
+  count: number
+  /** The text of the label that shows the count (`data-projections-count-label`), when it has one. */
+  label?: string
+  /** How many items it visibly lists: its listed rows, cards and closed folds' items, or the drawn items it names. */
+  listed: number
+}
+
 /** A kit card's insets (probe call `cardInsets`): its content's distance from its top and bottom edges, CSS px. */
 export interface CardInsets {
   card: string
@@ -680,6 +698,7 @@ export type CheckId =
   | 'quiet-endpoints'
   | 'extraction-status'
   | 'card-insets'
+  | 'header-counts'
   | 'content-top'
   | 'opens-fitted'
   | 'relationships'

@@ -29,6 +29,7 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'stageInsets',
   'statusRoom',
   'cardInsets',
+  'headerCounts',
   'accents',
   'dashes',
   'frames',
