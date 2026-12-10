@@ -21,6 +21,11 @@ export const oneRevisionCollapseAbove = 60
  */
 export const packageLabelLines = 3
 
+// label-font.ts
+
+/** The fewest words a label set in words as a name has ("Clean Log Directory", "Every 6 h"); one word may be code. */
+export const nameMinimumWords = 2
+
 // facts/fields.ts
 
 /** Choice values longer than this aren't offered (the protocol's limit), so neither are fields with longer pointers. */

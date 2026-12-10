@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel} from '@githubnext/projections-renderer-kit'
-import {labelsInWords} from '../node_modules/.cache/test/label-font.js'
+import {labelsInWords, readsAsWords} from '../node_modules/.cache/test/label-font.js'
 import {parseControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {languageColor, languageNamed} from '@githubnext/projections-renderer-sdk/languages'
 import {
@@ -412,4 +412,23 @@ test('a label in words is sans, code monospace, and a row keeps one font across 
   assert.deepEqual(sides('code').map(words), [false, false])
   // A path renamed to a sentence keeps one font for both of its names: monospace, as one of them is code.
   assert.deepEqual(sides('renamed').map(words), [false, false])
+})
+
+test('a short name in words is set in words; a command, query, constant or identifier stays code', () => {
+  for (const text of ['Clean Log Directory', 'Every 6 h', 'Daily at 3:00', 'Refresh upcoming and missing episodes', "Scan Media Library"]) {
+    assert.equal(readsAsWords(text), true, text)
+  }
+  for (const text of [
+    'ChapterImagesTask',
+    'Clean',
+    'npm run build',
+    'SELECT id FROM users',
+    'MAX RETRIES',
+    'Run user.id',
+    'Every 6h (UTC)',
+    'Retry --force',
+    'GET /users',
+  ]) {
+    assert.equal(readsAsWords(text), false, text)
+  }
 })
