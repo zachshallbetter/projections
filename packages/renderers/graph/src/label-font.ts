@@ -9,8 +9,8 @@ const nameWord = /^(?:[A-Za-z][a-z]*(?:['’][a-z]+)?|\d+(?:[.:]\d+)?)$/u
 
 /**
  * Whether a label reads as words, not code: prose (`readsAsProse`, the rule the `code-font` check holds text to), or a
- * short name in words, as a task or a schedule is named ("Clean Log Directory", "Every 6 h"): two or more words, the
- * first a capitalized plain word and the rest plain words or numbers, with no code among them (`codeIn`) and no
+ * short name in words, as a task or a schedule is named ("Clean Log Directory", "Every 6 h"): two or more words, each
+ * a plain word or a number and the first starting with a capital, with no code among them (`codeIn`) and no
  * bracket, brace or `=`. So a command (`npm run build`), a query (`SELECT id FROM users`), a constant (`MAX RETRIES`)
  * or an identifier (`ChapterImagesTask`) stays code.
  */
@@ -18,7 +18,7 @@ export function readsAsWords(text: string): boolean {
   if (readsAsProse(text)) return true
   if (/[()[\]{}<>=]/u.test(text) || codeIn(text) !== undefined) return false
   const words = text.trim().split(/\s+/u)
-  return words.length >= nameMinimumWords && /^[A-Z][a-z]+$/u.test(words[0] ?? '') && words.every(word => nameWord.test(word))
+  return words.length >= nameMinimumWords && /^[A-Z]/u.test(words[0] ?? '') && words.every(word => nameWord.test(word))
 }
 
 /**
