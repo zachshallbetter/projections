@@ -1,7 +1,7 @@
 // Builds the rules interpreter and copies it into dist with its notices, and
 // builds the native rules runner servers use.
 import {spawnSync} from 'node:child_process'
-import {join} from 'node:path'
+import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chmod, copyFile, mkdir, writeFile} from 'node:fs/promises'
 
@@ -16,6 +16,7 @@ await copyFile(
 
 // The native rules runner servers use: wasmi with the CLI's bounds.
 const root = fileURLToPath(new URL('../../../../../', import.meta.url))
+const cargoTarget = resolve(root, process.env.CARGO_TARGET_DIR ?? 'target')
 const runner = spawnSync(
   'cargo',
   ['build', '--locked', '--release', '-p', 'projections-comparator-runtime', '--bin', 'projections-rules'],
@@ -28,7 +29,7 @@ if (runner.error) throw runner.error
 if (runner.status !== 0) process.exit(runner.status ?? 1)
 const executable = `projections-rules${process.platform === 'win32' ? '.exe' : ''}`
 await mkdir(new URL('../dist/native/', import.meta.url), {recursive: true})
-await copyFile(join(root, 'target', 'release', executable), new URL(`../dist/native/${executable}`, import.meta.url))
+await copyFile(resolve(cargoTarget, 'release', executable), new URL(`../dist/native/${executable}`, import.meta.url))
 await chmod(new URL(`../dist/native/${executable}`, import.meta.url), 0o755)
 await writeFile(
   new URL('../dist/native/platform.json', import.meta.url),
