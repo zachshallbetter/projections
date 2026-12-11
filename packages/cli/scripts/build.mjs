@@ -17,6 +17,7 @@ import {publishHelper} from '../../extractors/dotnet-support/scripts/publish.mjs
 const {values} = parseArgs({options: {target: {type: 'string'}}})
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const cli = path.join(root, 'packages/cli')
+const cargoTarget = path.resolve(root, process.env.CARGO_TARGET_DIR ?? 'target')
 function run(command, args, env) {
   const result = spawnSync(command, args, {cwd: root, stdio: 'inherit', env})
   if (result.error) throw result.error
@@ -42,5 +43,5 @@ for (const stale of ['collectors', 'LICENSE', 'THIRD_PARTY_NOTICES.txt', 'platfo
 }
 // Replace rather than overwrite, so an already running executable keeps its own file.
 await rm(path.join(output, executable), {force: true})
-await copyFile(path.join(root, 'target', ...(target ? [target] : []), 'release', executable), path.join(output, executable))
+await copyFile(path.join(cargoTarget, ...(target ? [target] : []), 'release', executable), path.join(output, executable))
 await chmod(path.join(output, executable), 0o755)
