@@ -253,7 +253,7 @@ export interface MountOptions {
   /**
    * What the projection describes, as a lowercase noun ("workflow", "schema", "API"), for the state of a revision that
    * doesn't have it (`AbsentDomain`): "Workflow not added yet", and of the Changes scope of a comparison without changes
-   * (`NoChanges`): "No workflow changes". Without it, "Not added yet" and "No changes".
+   * (`NoChanges`): "No workflow changes". Without it, "Not added yet" and "No changes tracked by [projection title]".
    */
   subjectNoun?: string
   /**

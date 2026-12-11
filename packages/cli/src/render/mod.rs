@@ -191,7 +191,9 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
     // A change that adds or removes what the projection describes changes every item: said once, not counted.
     let presence = crate::artifact::presence_summary(document);
     if changes.is_empty() {
-        let _ = writeln!(out, "\n{}", presence.as_deref().unwrap_or("No changes."));
+        let title = text(&before["projection"]["title"]);
+        let message = presence.unwrap_or_else(|| format!("No changes tracked by “{title}”."));
+        let _ = writeln!(out, "\n{message}");
         return out;
     }
     if let Some(presence) = presence {
@@ -286,6 +288,13 @@ pub fn batch(document: &Value) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn an_empty_comparison_names_the_projection() {
+        let before = json!({"projection": {"id": "ci", "title": "Build pipeline"}});
+        let document = json!({"before": before, "after": before, "comparison": {"changes": []}});
+        assert!(comparison(&document, &[]).contains("No changes tracked by “Build pipeline”."));
+    }
 
     #[test]
     fn a_saved_side_is_its_file_and_the_commit_it_was_extracted_from() {

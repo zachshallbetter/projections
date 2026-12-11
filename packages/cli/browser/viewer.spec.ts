@@ -773,6 +773,7 @@ test('at a canvas width, every mode and toolbar control works', async ({page}) =
   // the graph.
   const noChanges = page.locator('.ph-no-changes')
   await expect(noChanges).toBeVisible()
+  await expect(noChanges).toContainText('No changes tracked by “Package map”.')
   await noChanges.getByRole('button', {name: 'Show all', exact: true}).click()
 
   // Zoom in and out step the renderer's zoom, and Fit to view returns it to the fitted scale (zoom 1). Each step waits

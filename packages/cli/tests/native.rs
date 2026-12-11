@@ -980,7 +980,8 @@ fn v2_show_compare_definition_source_and_comparators() {
             "tools/order.comparator.yaml",
         ],
     );
-    assert!(ok && text.contains("No changes."), "{stderr}");
+    assert!(ok, "{stderr}");
+    assert!(text.contains("No changes tracked by “Services”."), "{text}");
 
     // An extraction of b with a's definition pairs with a's own extraction.
     let (ok, _, stderr) = run(
