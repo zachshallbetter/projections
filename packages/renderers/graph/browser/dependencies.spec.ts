@@ -76,7 +76,23 @@ test('an expanded package collapses again from the card in its summary’s place
   await expect(frame.locator('[data-entity-id="package:body-parser"]')).toBeVisible()
   // Every package shown leaves nothing to collapse.
   await renderer.setOptions({transitive: true})
-  await expect(frame.locator('[data-graph-synthetic]')).toHaveCount(0)
+  try {
+    await expect(frame.locator('[data-graph-synthetic]')).toHaveCount(0)
+  } catch (error) {
+    // Record the control the renderer received and the layout it displayed on the same frame (#628).
+    try {
+      const graphs = await frame.locator('[data-graph-layout]').evaluateAll(containers =>
+        containers.map(container => ({
+          layout: container.getAttribute('data-graph-layout'),
+          transitive: container.getAttribute('data-graph-transitive'),
+          synthetic: container.querySelectorAll('[data-graph-synthetic]').length,
+        })),
+      )
+      await test.info().attach('dependency-graph-state', {body: JSON.stringify(graphs, null, 2), contentType: 'application/json'})
+    } finally {
+      throw error
+    }
+  }
 })
 
 test('the "All packages" control shows every transitive package', async ({page}) => {
@@ -86,6 +102,8 @@ test('the "All packages" control shows every transitive package', async ({page})
   await renderer.setOptions({transitive: true})
   await expect(renderer.frame.locator('svg.graph .graph-node[data-entity-id]')).toHaveCount(after.entities.length)
   await expect(renderer.frame.locator('[data-graph-synthetic]')).toHaveCount(0)
+  await expect(renderer.frame.locator('[data-graph-layout]')).toHaveAttribute('data-graph-layout', 'ready')
+  await expect(renderer.frame.locator('[data-graph-layout]')).toHaveAttribute('data-graph-transitive', 'true')
 })
 
 test('direct changes are cards, the packages they bring are on their cards, and version bumps read as upgrades', async ({page}) => {

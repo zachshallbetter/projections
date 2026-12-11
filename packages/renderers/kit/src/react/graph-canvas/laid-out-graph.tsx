@@ -109,7 +109,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     set(current => (entered ? key : current === key ? null : current))
   const holding = boundariesHoldingChanges(nodes, edges, props.emphasis)
   return (
-    <div className="graph-container" data-diff={diff ? '' : undefined}>
+    <div
+      className="graph-container"
+      data-diff={diff ? '' : undefined}
+      data-graph-layout={stale ? 'pending' : 'ready'}
+      data-graph-transitive={typeof props.controls.transitive === 'boolean' ? props.controls.transitive : undefined}
+    >
       <div
         className="graph-scroll pk-dot-grid"
         data-projections-scroll="graph"

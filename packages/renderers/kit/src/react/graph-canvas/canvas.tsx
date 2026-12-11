@@ -270,7 +270,7 @@ function Canvas(props: GraphCanvasProps) {
       stale={shown.stale}
     />
   ) : (
-    <div className="graph-container">
+    <div className="graph-container" data-graph-layout="pending">
       <div className="graph-loading" role="status" aria-busy="true">
         <span>Laying out the graph…</span>
       </div>
