@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chmod, copyFile, mkdir, writeFile} from 'node:fs/promises'
+import {cargoTargetDirectory} from '../../../../../tools/scripts/cargo-target-directory.mjs'
 
 const rules = spawnSync(process.execPath, [fileURLToPath(new URL('../../../rules/scripts/build.mjs', import.meta.url))], {stdio: 'inherit'})
 if (rules.error) throw rules.error
@@ -16,7 +17,7 @@ await copyFile(
 
 // The native rules runner servers use: wasmi with the CLI's bounds.
 const root = fileURLToPath(new URL('../../../../../', import.meta.url))
-const cargoTarget = resolve(root, process.env.CARGO_TARGET_DIR ?? 'target')
+const cargoTarget = cargoTargetDirectory(root)
 const runner = spawnSync(
   'cargo',
   ['build', '--locked', '--release', '-p', 'projections-comparator-runtime', '--bin', 'projections-rules'],
