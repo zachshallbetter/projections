@@ -223,7 +223,8 @@ service tests validate these responses against it
   their `editsKey` and whether they are `applied`, the comparison `modes` in the
   order hosts offer them, and `text`, the one-line label. With `choices=true` it
   also lists every choice the repository offers, each `available` or with its
-  `reason`.
+  `reason`. When the default branch has advanced past the Before commit, the
+  Branch changes detail names the merge base and its short commit ID.
 - `POST /api/definition` (repository mode) accepts
   `{"projectionId", "parts", "dryRun"?, "digest"?}` to update a working-tree
   definition's `extractor`, `comparator`, or `renderer` (pass `null` to remove

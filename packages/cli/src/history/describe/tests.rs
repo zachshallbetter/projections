@@ -81,6 +81,41 @@ fn a_repository_without_commits_opens_on_your_files_alone() {
 }
 
 #[test]
+fn branch_changes_name_the_merge_base_when_the_default_branch_advanced() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "shared.txt", "shared\n");
+    commit(root, "Start");
+    git(root, &["checkout", "--quiet", "-b", "feature"]);
+    write(root, "feature.txt", "feature\n");
+    commit(root, "Add feature");
+    git(root, &["checkout", "--quiet", "main"]);
+    write(root, "main.txt", "main\n");
+    commit(root, "Advance main");
+    git(root, &["checkout", "--quiet", "feature"]);
+
+    let view = described(
+        root,
+        &Request {
+            choices: true,
+            ..Request::default()
+        },
+    );
+    let base = view["base"]["mergeBase"].as_str().unwrap();
+    assert_ne!(view["base"]["commit"], base);
+    assert_eq!(view["pair"]["before"], base);
+    let detail = format!("merge base with main ({}) → your files · 1 commit", &base[..8]);
+    assert_eq!(view["choice"]["detail"], detail);
+    let choice = view["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|choice| choice["id"] == "branch")
+        .unwrap();
+    assert_eq!(choice["detail"], detail);
+}
+
+#[test]
 fn branch_changes_name_both_sides_and_count_the_commits() {
     let directory = repository();
     let root = directory.path();
