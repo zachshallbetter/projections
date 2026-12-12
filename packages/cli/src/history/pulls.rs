@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::{pull_request, runtime::Runner};
 
 /// How many open pull requests are listed.
-const LIMIT: &str = "50";
+const LIMIT: usize = 50;
 /// How long fetching a pull request's head may take, in milliseconds.
 const FETCH_TIMEOUT_MS: u64 = 120_000;
 /// The fields `gh pr list` reports.
@@ -26,10 +26,7 @@ fn full_commit(value: &str) -> bool {
 }
 
 /// The pull requests `gh pr list --json` reports, each checked: its number, an immutable head commit and a base.
-pub fn parse(text: &str) -> Vec<Value> {
-    let Ok(Value::Array(entries)) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
-    };
+fn parse(entries: Vec<Value>) -> Vec<Value> {
     entries
         .iter()
         .filter_map(|item| {
@@ -65,6 +62,15 @@ fn unavailable(runner: &Runner, root: &Path) -> Option<String> {
     }
 }
 
+/// In a full page, an older pull request for this branch may be outside the list.
+fn branch_number(pulls: &[Value], branch: &str, capped: bool, lookup: impl FnOnce() -> Option<u64>) -> Option<u64> {
+    let current = pulls
+        .iter()
+        .find(|pull| pull["headRefName"] == branch)
+        .and_then(|pull| pull["number"].as_u64());
+    if capped && current.is_none() { lookup() } else { current }
+}
+
 /// `GET /api/pulls`: the open pull requests, the one whose head is the current branch, or why there are none.
 pub fn pulls(runner: &Runner) -> Result<Value> {
     let root = runner.repository_root()?;
@@ -72,7 +78,8 @@ pub fn pulls(runner: &Runner) -> Result<Value> {
         return Ok(json!({"available": false, "reason": reason, "pulls": [], "branch": null}));
     }
     let environment = environment(runner)?;
-    let argv = ["gh", "pr", "list", "--state", "open", "--limit", LIMIT, "--json", FIELDS];
+    let limit = LIMIT.to_string();
+    let argv = ["gh", "pr", "list", "--state", "open", "--limit", &limit, "--json", FIELDS];
     let listed = match pull_request::invoke(runner, &argv, &root, &environment, None) {
         Ok(listed) => listed,
         Err(error) => {
@@ -85,16 +92,22 @@ pub fn pulls(runner: &Runner) -> Result<Value> {
             return Ok(json!({"available": false, "reason": reason, "pulls": [], "branch": null}));
         }
     };
-    let pulls = parse(&listed);
+    let entries: Vec<Value> = serde_json::from_str(&listed).unwrap_or_default();
+    let capped = entries.len() >= LIMIT;
+    let pulls = parse(entries);
     let branch = runner
         .git_text(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"])
         .ok()
         .map(|branch| branch.trim().to_owned());
     let current = branch.and_then(|branch| {
-        pulls
-            .iter()
-            .find(|pull| pull["headRefName"] == branch.as_str())
-            .map(|pull| pull["number"].clone())
+        branch_number(&pulls, &branch, capped, || {
+            let argv = [
+                "gh", "pr", "list", "--state", "open", "--head", &branch, "--limit", "1", "--json", "number",
+            ];
+            let found = pull_request::invoke(runner, &argv, &root, &environment, None).ok()?;
+            let matches: Vec<Value> = serde_json::from_str(&found).ok()?;
+            matches.first()?["number"].as_u64()
+        })
     });
     Ok(json!({"available": true, "pulls": pulls, "branch": current}))
 }
@@ -147,16 +160,22 @@ mod tests {
     #[test]
     fn listed_pull_requests_need_an_immutable_head_and_a_base() {
         let head = "a".repeat(40);
-        let text = json!([
-            {"number": 12, "title": "Fix login", "headRefName": "fix", "baseRefName": "main", "headRefOid": head, "isDraft": true, "author": {"login": "mona"}},
-            {"number": 13, "headRefOid": "main", "baseRefName": "main"},
-            {"number": 14, "headRefOid": head},
-        ])
-        .to_string();
-        let pulls = parse(&text);
+        let pulls = parse(vec![
+            json!({"number": 12, "title": "Fix login", "headRefName": "fix", "baseRefName": "main", "headRefOid": head, "isDraft": true, "author": {"login": "mona"}}),
+            json!({"number": 13, "headRefOid": "main", "baseRefName": "main"}),
+            json!({"number": 14, "headRefOid": head}),
+        ]);
         assert_eq!(pulls.len(), 1);
         assert_eq!(pulls[0]["author"], "mona");
         assert_eq!(pulls[0]["isDraft"], true);
-        assert!(parse("not json").is_empty());
+    }
+
+    #[test]
+    fn an_older_branch_pull_request_is_looked_up_only_if_the_list_is_full() {
+        let pulls = [json!({"headRefName": "recent", "number": 51})];
+        assert_eq!(branch_number(&pulls, "recent", true, || panic!("already listed")), Some(51));
+        assert_eq!(branch_number(&pulls, "older", true, || Some(1)), Some(1));
+        assert_eq!(branch_number(&pulls, "absent", true, || None), None);
+        assert_eq!(branch_number(&pulls, "absent", false, || panic!("list is complete")), None);
     }
 }
