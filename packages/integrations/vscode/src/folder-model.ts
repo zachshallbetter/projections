@@ -326,6 +326,7 @@ export class FolderModel implements vscode.Disposable {
    */
   choose(choice: Choice) {
     const same = sameChoice(choice, this.remembered) && !this.automatic
+    const previousPair = this.pair
     this.remembered = choice
     void this.memento.update(this.choiceKey, choice)
     // The pair the CLI resolved the pick to stands at once; tabs follow once the CLI has described it, in one update.
@@ -338,7 +339,8 @@ export class FolderModel implements vscode.Disposable {
         this.view = view
         this.resolve('pick')
       }
-      if (!same) this.changed.fire()
+      const pairChanged = previousPair !== this.pair && !samePair(previousPair, this.pair)
+      if (view || !same || pairChanged) this.changed.fire()
     }
     void this.lease
       .current()
