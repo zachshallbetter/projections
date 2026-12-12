@@ -27,13 +27,26 @@ pub(super) struct Scrolled {
 fn script() -> String {
     format!(
         "JSON.stringify([...document.querySelectorAll('body *')] \
-           .filter(box => box.clientWidth > 0 && box.scrollWidth - box.clientWidth > {OVERFLOW} \
+           .filter(box => box.getAttribute('data-projections-scroll') !== 'graph' && box.clientWidth > 0 && box.scrollWidth - box.clientWidth > {OVERFLOW} \
              && ['auto', 'scroll'].includes(getComputedStyle(box).overflowX)) \
            .map(box => {{ \
-             const edge = box.getBoundingClientRect().left + box.clientWidth - box.scrollLeft; \
-             const headings = [...box.querySelectorAll('[role=\"columnheader\"], thead th')] \
-               .filter(heading => heading.getBoundingClientRect().right > edge + {OVERFLOW}) \
-               .map(heading => heading.textContent.trim()).filter(Boolean); \
+             const bounds = box.getBoundingClientRect(); \
+             const scale = box.offsetWidth > 0 ? bounds.width / box.offsetWidth : 1; \
+             const left = bounds.left + box.clientLeft * scale; \
+             const right = left + box.clientWidth * scale; \
+             const tolerance = {OVERFLOW} * scale; \
+             const cells = [...box.querySelectorAll('[role=\"columnheader\"], thead th')].map(heading => {{ \
+               const style = getComputedStyle(heading); \
+               return {{heading, edges: heading.getBoundingClientRect(), row: heading.closest('[role=\"row\"], tr'), \
+                 frozen: style.position === 'sticky' && (style.left !== 'auto' || style.right !== 'auto')}}; \
+             }}); \
+             const frozen = cells.filter(cell => cell.frozen && cell.row); \
+             const headings = cells.filter(cell => {{ \
+               const edges = cell.edges; \
+               if (edges.left < left - tolerance || edges.right > right + tolerance) return true; \
+               return !cell.frozen && frozen.some(other => other.row === cell.row \
+                 && Math.min(other.edges.right, edges.right) - Math.max(other.edges.left, edges.left) > tolerance); \
+             }}).map(cell => cell.heading.textContent.trim()).filter(Boolean); \
              return [box.scrollWidth - box.clientWidth, headings]; \
            }}))"
     )
@@ -132,6 +145,158 @@ fn describe(scrolled: &Scrolled) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_probe_names_columns_outside_both_edges_of_the_scrolled_viewport() {
+        use crate::browser::{self, LaunchOptions, Pool, Sandbox, Transport};
+        use std::sync::{Arc, atomic::AtomicBool};
+        use std::time::Duration;
+
+        let executable = match browser::find(None) {
+            Ok(executable) => executable,
+            Err(error) => {
+                assert!(std::env::var_os("CI").is_none(), "{error}");
+                eprintln!("skipping: {error}");
+                return;
+            }
+        };
+        let pool = Pool::single_use();
+        let timeout = Duration::from_secs(60);
+        let mut browser = pool
+            .take(LaunchOptions {
+                executable: &executable,
+                transport: Transport::default(),
+                width: 800,
+                height: 600,
+                scale: 1.0,
+                sandbox: Sandbox::from_environment(),
+                startup: timeout,
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        let deadline = Instant::now() + timeout;
+        let page = browser.open_page(deadline).unwrap();
+        let session = page.session.clone();
+        let html = r#"<div id="box" style="width:200px;overflow-x:auto;border:5px solid;transform:scale(.75);transform-origin:left">
+          <div style="display:flex;width:400px">
+            <div role="columnheader" style="width:100px">A</div>
+            <div role="columnheader" style="width:100px">B</div>
+            <div role="columnheader" style="width:100px">C</div>
+            <div role="columnheader" style="width:100px">D</div>
+          </div>
+        </div>"#;
+        browser
+            .call(
+                "Runtime.evaluate",
+                json!({"expression": format!("document.body.innerHTML = {}", json!(html))}),
+                Some(&session),
+                deadline,
+            )
+            .unwrap();
+        for (offset, hidden) in [(0, ["C", "D"]), (100, ["A", "D"]), (200, ["A", "B"])] {
+            let expression = format!("document.getElementById('box').scrollLeft = {offset}; {}", script());
+            let response = browser
+                .call(
+                    "Runtime.evaluate",
+                    json!({"expression": expression, "returnByValue": true}),
+                    Some(&session),
+                    deadline,
+                )
+                .unwrap();
+            let mut found = Scrolled::default();
+            add(&mut found, &response["result"]["value"]);
+            assert_eq!(
+                found,
+                Scrolled {
+                    hidden: 200.0,
+                    columns: hidden.map(str::to_owned).to_vec()
+                },
+                "{offset}"
+            );
+        }
+        let _ = pool.give(browser, page);
+    }
+
+    #[test]
+    fn the_probe_distinguishes_graph_navigation_from_frozen_table_columns() {
+        use crate::browser::{self, LaunchOptions, Pool, Sandbox, Transport};
+        use std::sync::{Arc, atomic::AtomicBool};
+        use std::time::Duration;
+
+        let executable = match browser::find(None) {
+            Ok(executable) => executable,
+            Err(error) => {
+                assert!(std::env::var_os("CI").is_none(), "{error}");
+                eprintln!("skipping: {error}");
+                return;
+            }
+        };
+        let pool = Pool::single_use();
+        let timeout = Duration::from_secs(60);
+        let mut browser = pool
+            .take(LaunchOptions {
+                executable: &executable,
+                transport: Transport::default(),
+                width: 800,
+                height: 600,
+                scale: 1.0,
+                sandbox: Sandbox::from_environment(),
+                startup: timeout,
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        let deadline = Instant::now() + timeout;
+        let page = browser.open_page(deadline).unwrap();
+        let session = page.session.clone();
+        let graph = r#"<div data-projections-scroll="graph" style="width:300px;overflow-x:auto">
+          <div style="width:900px;height:12px"></div>
+        </div>"#;
+        let table = r#"<div id="table" style="width:300px;overflow-x:auto">
+          <div role="row" style="display:flex;width:340px">
+            <div role="columnheader" style="flex:0 0 80px;position:sticky;left:0;z-index:1">Name</div>
+            <div role="columnheader" style="flex:0 0 100px">Files</div>
+            <div role="columnheader" style="flex:0 0 80px">Lines</div>
+            <div role="columnheader" style="flex:0 0 80px;position:sticky;right:0;z-index:1">Change</div>
+          </div>
+        </div>"#;
+        let nested = graph.replacen("</div>\n        </div>", &format!("</div>{table}\n        </div>"), 1);
+        let cases = [
+            (graph.to_owned(), 0, 0.0, vec![]),
+            (format!("{graph}{table}"), 0, 40.0, vec!["Lines"]),
+            (format!("{graph}{table}"), 40, 40.0, vec!["Files"]),
+            (nested, 0, 40.0, vec!["Lines"]),
+        ];
+        let mut observed = Vec::new();
+        for (html, offset, _, _) in &cases {
+            let expression = format!(
+                "document.body.innerHTML = {}; const table = document.getElementById('table'); if (table) table.scrollLeft = {}; return {}",
+                json!(html),
+                offset,
+                script()
+            );
+            // Evaluate in an IIFE so repeated cases can reuse the same renderer page.
+            let response = browser
+                .call(
+                    "Runtime.evaluate",
+                    json!({"expression": format!("(() => {{ {expression} }})()"), "returnByValue": true}),
+                    Some(&session),
+                    deadline,
+                )
+                .unwrap();
+            let mut found = Scrolled::default();
+            add(&mut found, &response["result"]["value"]);
+            observed.push(found);
+        }
+        let expected: Vec<_> = cases
+            .into_iter()
+            .map(|(_, _, hidden, columns)| Scrolled {
+                hidden,
+                columns: columns.into_iter().map(str::to_owned).collect(),
+            })
+            .collect();
+        assert_eq!(observed, expected);
+        let _ = pool.give(browser, page);
+    }
 
     /// Each frame's boxes add their widest overflow and every hidden heading once, in order; what a frame couldn't
     /// say adds nothing.
