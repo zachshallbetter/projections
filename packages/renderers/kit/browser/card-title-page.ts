@@ -33,12 +33,19 @@ const short = {before: 'PUT /items/{id}', after: 'PATCH /items/{id}'}
 
 const noop = () => undefined
 
-const card = (id: string, change: {before: string; after: string}, titleFont: TextFont, layout: 'inline' | 'stacked') =>
-  h(EntityCard, {
+const card = (
+  id: string,
+  change: {before: string; after: string} | string,
+  titleFont: TextFont,
+  layout: 'inline' | 'stacked',
+  wrapTitle = false,
+) => {
+  const title = typeof change === 'string' ? change : h(ValueChange, {layout, before: change.before, after: change.after})
+  return h(EntityCard, {
     key: id,
     id,
     titleFont,
-    label: h(ValueChange, {layout, before: change.before, after: change.after}),
+    label: wrapTitle ? h('span', {title: 'Route'}, title) : title,
     identifier: 'Endpoint',
     selected: false,
     onSelect: noop,
@@ -51,6 +58,7 @@ const card = (id: string, change: {before: string; after: string}, titleFont: Te
       ],
     }),
   })
+}
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
@@ -69,6 +77,8 @@ globalThis.showTitles = width => {
               card('code-stacked', route, 'code', 'stacked'),
               card('text-inline', route, 'text', 'inline'),
               card('code-short', short, 'code', 'inline'),
+              card('code-wrapped', route, 'code', 'stacked', true),
+              card('code-plain', 'GetTodoItems', 'code', 'inline'),
             ],
           }),
         }),
