@@ -215,6 +215,18 @@ test('a change inside one long word shows where the two values differ, though th
   }
 })
 
+test('list members with the same excerpt retain the start that distinguishes them', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  await target.evaluate(() => globalThis.showLongWordChange(240, 'shared-endings'))
+  const shown = await target.evaluate(() => globalThis.visiblePills())
+  expect(shown).toEqual([
+    expect.stringMatching(/^a.*1$/u),
+    expect.stringMatching(/^b.*1$/u),
+    expect.stringMatching(/^a.*2$/u),
+    expect.stringMatching(/^b.*2$/u),
+  ])
+})
+
 /** Frames of the `frame-edges` measure's edge cases (each its own class, as the measure reports a frame and side once). */
 async function unpaddedIn(target: Page, markup: string) {
   await target.setContent(await textCutPage())

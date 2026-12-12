@@ -31,7 +31,7 @@ declare global {
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
   var showSignatureChange: (width: number) => void
   var showCutIdentifier: (width: number) => void
-  var showLongWordChange: (width: number, list?: boolean) => void
+  var showLongWordChange: (width: number, list?: boolean | 'shared-endings') => void
   var visiblePills: () => string[]
   var cutWords: () => string[]
   var unpadded: () => ReturnType<typeof unpaddedText>
@@ -208,7 +208,11 @@ globalThis.showCutIdentifier = width => {
 globalThis.showLongWordChange = (width, list = false) => {
   const word = 'q'.repeat(60)
   // As a list's one member replaced, too: its gained and lost members (`MemberChange`).
-  const sides = list ? {before: [`${word}1`], after: [`${word}2`]} : {before: `${word}1`, after: `${word}2`}
+  const values = {before: `${word}1`, after: `${word}2`}
+  const listed = {before: [values.before], after: [values.after]}
+  const members = {removed: [`a${values.before}`, `b${values.before}`], added: [`a${values.after}`, `b${values.after}`]}
+  const changes = list === true ? listed : values
+  const sides = list === 'shared-endings' ? {members} : changes
   flushSync(() => {
     root.render(
       h(
