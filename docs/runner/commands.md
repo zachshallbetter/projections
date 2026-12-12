@@ -415,7 +415,10 @@ as wide as the content at its own size, up to 4000 CSS pixels (and 8192 device
 pixels), and wider content is scaled down to fit rather than cut off, however
 wide it is. Below 60% of its size, where body text drops under the 8 pixels a
 renderer ever opens at, a warning names the projection and suggests `--entity`
-or `--focus` to narrow the view. `--frames` keeps 1280.
+or `--focus` to narrow the view. `--frames` keeps 1280. A table that scrolls
+sideways inside its renderer counts as cut off too, since an image can't scroll
+it: the image widens to show it, and a given `--width` too narrow for it warns,
+naming the columns it hides.
 
 On `show`, `--from FILE` renders a saved extraction or comparison without
 running any extractor; `--definition`, `--trust`, and the container options
