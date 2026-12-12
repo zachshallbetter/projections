@@ -4,6 +4,7 @@ import {labelRuns, normalizedRuns, type LabelRun, type LabelSource} from '@githu
 import type {Entity} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
 import {cardTextMetrics, labelCutMetrics} from './constants.js'
+import {graphemeBoundaries} from './grapheme-boundaries.js'
 
 export type {LabelRun} from '@githubnext/projections-renderer-sdk/presentation'
 
@@ -53,8 +54,6 @@ export function rowLabelRuns(model: Pick<ComparisonModel, 'entities' | 'entityRo
   }
 }
 
-const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'})
-
 /**
  * The grapheme boundary rule: a cut keeps whole graphemes, so it never splits what a reader sees as one character (a
  * surrogate pair such as an emoji, an emoji sequence, a letter and its combining marks). It reads the text's encoding,
@@ -62,19 +61,8 @@ const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'})
  * may keep, shortest first.
  */
 function graphemeKeeps(text: string, cut: LabelCut): number[] {
-  const boundaries = [...Array.from(graphemes.segment(text), segment => segment.index), text.length]
+  const boundaries = graphemeBoundaries(text)
   return cut === 'end' ? boundaries : boundaries.map(boundary => text.length - boundary).toReversed()
-}
-
-/** The most of `text` a cut from its `cut` end keeps in at most `keep` code units, in whole graphemes. */
-function wholeGraphemes(text: string, keep: number, cut: LabelCut): number {
-  return graphemeKeeps(text, cut).findLast(length => length <= keep) ?? keep
-}
-
-/** How many code units the first `count` graphemes of `text` take, from the end a `cut` keeps. */
-function leadingGraphemes(text: string, count: number, cut: LabelCut): number {
-  const keeps = graphemeKeeps(text, cut)
-  return keeps[Math.min(count, keeps.length - 1)] ?? 0
 }
 
 /** Where a label is cut: the run its ellipsis lands in (counted from the end it keeps) and how many code units stay. */
@@ -84,30 +72,40 @@ interface RunCut {
 }
 
 /**
- * The ellipsis cut rule. The ellipsis takes the place of the first character cut, so it is drawn, and its width
- * reserved, in the font of the run that character is in: the run the cut lands in. Each run offers the cut that keeps
- * the most of its characters with that run's ellipsis still inside `room` (counted as the card's other text is,
- * `cutText`: whole characters of the run's advance); the cut that keeps the most of the label wins. A later run whose
- * ellipsis doesn't fit in the room the earlier runs leave (a code ellipsis is wider than a text one) offers no cut, so
- * the cut moves back into an earlier run and never overflows. A cut keeps whole graphemes (`graphemeKeeps`). Only
- * when not even `labelCutMetrics.leastKept` graphemes and an ellipsis fit does the label keep that many of its first
- * run and overflow.
+ * The ellipsis takes the place of the first omitted character and uses that run's font. Segment the whole label
+ * because a grapheme may span runs. Visit the boundaries in order from the end we keep, with run offsets keeping
+ * the original fonts. Keep the longest prefix or suffix whose ellipsis fits, or the minimum whole graphemes.
  */
-function runCut(ordered: readonly LabelRun[], room: number, textScale: number, cut: LabelCut): RunCut {
-  let best: RunCut = {run: 0, keep: leadingGraphemes(ordered[0]?.text ?? '', labelCutMetrics.leastKept, cut)}
+function runCut(ordered: readonly LabelRun[], room: number, textScale: number, cut: LabelCut): RunCut | undefined {
+  const text = (cut === 'end' ? ordered : ordered.toReversed()).map(run => run.text).join('')
+  const keeps = graphemeKeeps(text, cut)
+  let boundary = Math.min(labelCutMetrics.leastKept, keeps.length - 1)
+  let best: RunCut | undefined
+  let start = 0
   let width = 0
   for (const [index, run] of ordered.entries()) {
     const advance = runAdvance(run.format, textScale)
-    const least = index === 0 ? leadingGraphemes(run.text, labelCutMetrics.leastKept, cut) : 0
-    // A cut in this run replaces at least one of its characters (keeping them all is a cut in a later run), with
-    // room for its ellipsis in this run's font, and keeps whole graphemes.
+    const end = start + run.text.length
     const fit = Math.floor((room - width) / advance) - labelCutMetrics.ellipsisCharacters
-    const keep = wholeGraphemes(run.text, Math.min(fit, run.text.length - labelCutMetrics.ellipsisCharacters), cut)
-    if (keep >= least) best = {run: index, keep}
+    for (; ; boundary++) {
+      const length = keeps[boundary]
+      // A boundary at the far end of this run uses the next run's ellipsis.
+      if (length === undefined || length >= end) break
+      const keep = length - start
+      if (keep <= fit) best = {run: index, keep}
+      else if (!best) {
+        // If nothing fits, put the ellipsis with the minimum kept text, as for a single run.
+        const previous = ordered[index - 1]
+        best = keep === 0 && previous ? {run: index - 1, keep: previous.text.length} : {run: index, keep}
+      }
+    }
+    start = end
     width += run.text.length * advance
-    if (width > room) break
+    if (best && width > room) break
   }
-  return best
+  // A label of one grapheme has no shorter cut. Keep it whole, including any runs it spans.
+  const last = ordered.at(-1)
+  return best ?? (last && {run: ordered.length - 1, keep: last.text.length})
 }
 
 /**
@@ -119,6 +117,7 @@ export function cutRuns(runs: readonly LabelRun[], room: number, textScale = 1, 
   const normal = normalizedRuns(runs)
   const ordered = cut === 'end' ? normal : normal.toReversed()
   const at = runCut(ordered, room, textScale, cut)
+  if (!at) return normal
   const kept: LabelRun[] = ordered.slice(0, at.run).map(run => ({text: run.text, format: run.format}))
   const run = ordered[at.run]
   if (run) {

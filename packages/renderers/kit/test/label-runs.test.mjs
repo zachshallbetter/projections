@@ -154,6 +154,29 @@ test('a cut keeps whole graphemes, at either end', () => {
   assert.deepEqual(cutRuns([words('🚀 go'), code('/v1')], 1), [words('🚀…')])
 })
 
+test('a cut keeps a grapheme whole even when its formats differ', () => {
+  const accent = '\u0301'
+  const end = [words('pre e'), code(accent), words(' suffix')]
+  const start = [words('prefix e'), code(`${accent} end`)]
+  assert.deepEqual(cutRuns(end, labelRunsWidth([words('pre e'), code('…')])), [words('pre …')])
+  assert.deepEqual(cutRuns(start, labelRunsWidth([code(`…${accent} end`)]), 1, 'start'), [code('… end')])
+
+  // When the whole grapheme fits, keep both formats.
+  const whole = [words('pre e'), code(accent), words('…')]
+  assert.deepEqual(cutRuns(end, labelRunsWidth(whole)), whole)
+
+  // The minimum keep must be a whole grapheme too, even if it overflows.
+  assert.deepEqual(cutRuns([words('x'), code(' nightly')], 1), [words('x…')])
+  assert.deepEqual(cutRuns([words('👩'), code('\u200d💻x')], 1), [words('👩'), code('\u200d💻…')])
+  assert.deepEqual(cutRuns([code('x🇺'), words('🇸')], 1, 1, 'start'), [code('…🇺'), words('🇸')])
+})
+
+test('wrapping keeps a grapheme together across formats', () => {
+  const runs = [words('pre e'), code('\u0301 end')]
+  const lines = labelRunLines(runs, labelRunsWidth(runs.slice(0, 1)), 3)
+  assert.deepEqual(lines, [[words('pre ')], [words('e'), code('\u0301 ')], [code('end')]])
+})
+
 test('a diff card draws a mixed label run by run, each run in its font, and wraps it whole', () => {
   const runs = [words('Run '), code('user.id'), words(' cleanup')]
   const entity = {id: 't', kind: 'task', label: 'Run user.id cleanup'}
