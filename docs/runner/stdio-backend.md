@@ -216,14 +216,16 @@ service tests validate these responses against it
   asked for doesn't apply here (with its `reason`; the rest describes the
   opening choice), the `pair`, both sides (`ref`, `kind`, `name`, `detail`,
   `text`, `icon`, `title`, `commit`, `subject`, `date`), `base` (the default
-  branch, its commit and the merge base), `head`, `uncommitted` counts,
-  `commits` between the sides, `single`, `backwards`, `pinned`, the `definition`
-  applied as a tagged `source` (`working-tree`, `revision`, `document` or
-  `scenario`) with the projection's uncommitted `edits` (`edited` or `new`),
-  their `editsKey` and whether they are `applied`, the comparison `modes` in the
-  order hosts offer them, and `text`, the one-line label. With `choices=true` it
-  also lists every choice the repository offers, each `available` or with its
-  `reason`.
+  branch, its commit, `mergeBase` when `HEAD` is on another branch, and
+  `headMergeBase`, the common ancestor with `HEAD` even when it is detached,
+  which is where a detached commit's changes start), `head`, `uncommitted`
+  counts, `commits` between the sides, `single`, `backwards`, `pinned`, the
+  `definition` applied as a tagged `source` (`working-tree`, `revision`,
+  `document` or `scenario`) with the projection's uncommitted `edits` (`edited`
+  or `new`), their `editsKey` and whether they are `applied`, the comparison
+  `modes` in the order hosts offer them, and `text`, the one-line label. With
+  `choices=true` it also lists every choice the repository offers, each
+  `available` or with its `reason`.
 - `POST /api/definition` (repository mode) accepts
   `{"projectionId", "parts", "dryRun"?, "digest"?}` to update a working-tree
   definition's `extractor`, `comparator`, or `renderer` (pass `null` to remove
