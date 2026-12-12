@@ -254,3 +254,19 @@ test("frame-edges leaves a row scrolled under its frame's edge to the scroll box
   )
   expect(reported).toEqual([])
 })
+
+test('frame-edges measures text visible in horizontal clip margins', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  test.skip(!(await target.evaluate(() => CSS.supports('overflow-clip-margin', '8px'))), 'overflow-clip-margin unsupported')
+  const reported = await unpaddedIn(
+    target,
+    `<div class="margin-right" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;overflow-clip-margin:8px;white-space:nowrap">a long line reaches the right frame edge</div></div>
+     <div class="margin-left" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;overflow-clip-margin:8px"><span style="position:relative;left:-24px">left frame edge</span></div></div>
+     <div class="zero-margin" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:clip;white-space:nowrap">this long line stops short of the right frame edge</div></div>
+     <div class="hidden-margin" style="width:160px;border:1px solid black"><div style="margin-inline:8px;overflow:hidden;overflow-clip-margin:8px;white-space:nowrap">this long hidden line stops short of the right frame edge</div></div>`,
+  )
+  expect(reported.map(({text, side}) => [text, side])).toEqual([
+    ['a long line reaches the right frame edge', 'right'],
+    ['left frame edge', 'left'],
+  ])
+})
