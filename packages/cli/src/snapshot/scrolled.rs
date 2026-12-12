@@ -44,8 +44,11 @@ fn script() -> String {
              const right = left + box.clientWidth * scale; \
              const tolerance = {OVERFLOW} * scale; \
              const headings = [...box.querySelectorAll('[role=\"columnheader\"], thead th')] \
-               .map(heading => ({{heading, edges: heading.getBoundingClientRect(), \
-                 frozen: getComputedStyle(heading).position === 'sticky'}})); \
+               .map(heading => {{ \
+                 const style = getComputedStyle(heading); \
+                 return {{heading, edges: heading.getBoundingClientRect(), \
+                   frozen: style.position === 'sticky' && (style.left !== 'auto' || style.right !== 'auto')}}; \
+               }}); \
              const frozen = headings.filter(heading => heading.frozen); \
              const covers = (cover, edges) => cover.top < edges.bottom && edges.top < cover.bottom \
                && Math.min(cover.right, edges.right) - Math.max(cover.left, edges.left) > tolerance; \
@@ -273,6 +276,26 @@ mod tests {
             return;
         };
         assert_eq!(read, [scrolled(40.0, &["Lines"]), scrolled(40.0, &["Files"])]);
+    }
+
+    /// A heading pinned vertically still slides under the horizontal edges when the table scrolls.
+    #[test]
+    fn the_probe_names_offscreen_headings_sticky_only_vertically() {
+        let html = r#"<div id="box" style="width:200px;height:60px;overflow:auto;scrollbar-width:none">
+          <table style="width:400px;table-layout:fixed;border-spacing:0">
+            <thead><tr>
+              <th style="position:sticky;top:0">A</th>
+              <th style="position:sticky;top:0">B</th>
+              <th style="position:sticky;top:0">C</th>
+              <th style="position:sticky;top:0">D</th>
+            </tr></thead>
+            <tbody><tr style="height:100px"><td colspan="4">Rows</td></tr></tbody>
+          </table>
+        </div>"#;
+        let Some(read) = probe(html, &[0, 100]) else {
+            return;
+        };
+        assert_eq!(read, [scrolled(200.0, &["C", "D"]), scrolled(200.0, &["A", "D"])]);
     }
 
     /// A graph's navigation viewport scrolls to nodes out of focus, not content an image cuts off: it isn't counted.
