@@ -13,11 +13,12 @@ import {fileURLToPath} from 'node:url'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {publishHelper} from '../../extractors/dotnet-support/scripts/publish.mjs'
+import {cargoTargetDirectory} from '../../../tools/scripts/cargo-target-directory.mjs'
 
 const {values} = parseArgs({options: {target: {type: 'string'}}})
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const cli = path.join(root, 'packages/cli')
-const cargoTarget = path.resolve(root, process.env.CARGO_TARGET_DIR ?? 'target')
+const cargoTarget = cargoTargetDirectory(root)
 function run(command, args, env) {
   const result = spawnSync(command, args, {cwd: root, stdio: 'inherit', env})
   if (result.error) throw result.error
