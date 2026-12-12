@@ -5,7 +5,7 @@ import {listSigns, type ListMembers} from '../diff/lines.js'
 import {cutAtBreak, cutChange, excerptAttribute} from '../cut.js'
 import {breakable} from './breakable.js'
 import {textSegments} from '../wrap.js'
-import {changeLead, valueChangeLimit} from '../constants.js'
+import {changeLead, longSegment} from '../constants.js'
 
 /**
  * A value as `ValueChange` shows it: a string over `limit` characters cut at a word or identifier boundary
@@ -30,19 +30,21 @@ function segmentAt(text: string, index: number): {start: number; word: string} |
 }
 
 /**
- * A change's two values shown whole (`ValueChange` with no `limit`), unless they first differ, further in than
- * `changeLead` characters, inside a word longer than `valueChangeLimit` (the length a value was cut at by default):
- * `BreakableText` sets such a word whole and cuts it at its line's end, so a narrow line would cut both before the
- * difference, and they would read alike. Then each is an excerpt from `changeLead` characters before it, which shows it
- * at any width, the whole value in its tooltip; the wrap-before-cut check passes an excerpt by (`excerptMark`). A
- * shorter word shows whole, as it did under the old default.
+ * A change's two values shown whole (`ValueChange` with no `limit`), unless they first differ inside a word set whole
+ * (`longSegment` characters or more, which `BreakableText` cuts at its line's end where the line is narrower) further in
+ * than `changeLead` characters: a narrow line would cut both before the difference, and they would read alike. Then
+ * each is an excerpt from `changeLead` characters before it, which shows it at any width, the whole value in its
+ * tooltip; the wrap-before-cut check passes an excerpt by (`excerptMark`).
  */
 export function wholeChange(before: ReactNode, after: ReactNode): [Cut, Cut] {
   if (typeof before !== 'string' || typeof after !== 'string') return [{shown: before}, {shown: after}]
   const same = sharedStart(before, after)
+  // An appended list item or word may wrap. The comma or space does not change the preceding word.
+  const continuation = before.length > after.length ? before.slice(same) : after.slice(same)
+  if (same === Math.min(before.length, after.length) && /^,?\s/u.test(continuation)) return [{shown: before}, {shown: after}]
   const hides = [before, after].some(text => {
     const found = segmentAt(text, same)
-    return found !== undefined && found.word.length > valueChangeLimit && same - found.start > changeLead
+    return found !== undefined && found.word.length >= longSegment && same - found.start > changeLead
   })
   if (!hides) return [{shown: before}, {shown: after}]
   const from = same - changeLead
@@ -95,24 +97,41 @@ function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[
   return [...groups.values()]
 }
 
+/** A member's longest shared prefix is with one of its neighbours in lexical order. */
+function closestMember(ordered: readonly string[], index: number, text: string): string {
+  const previous = ordered[index - 1] ?? ''
+  const next = ordered[index + 1] ?? ''
+  return sharedStart(text, previous) >= sharedStart(text, next) ? previous : next
+}
+
+function wholeMemberCuts(cuts: Map<string, Cut>): void {
+  const ordered = [...cuts.keys()].toSorted()
+  for (const [index, text] of ordered.entries()) cuts.set(text, wholeChange(closestMember(ordered, index, text), text)[1])
+  // Different names can have the same ending. Show where their names diverge as well as where each member changed.
+  for (const group of byCut(cuts.keys(), cuts)) {
+    if (group.length < 2) continue
+    const matches = group.toSorted()
+    for (const [index, text] of matches.entries()) {
+      const side = cuts.get(text)
+      if (!side?.excerpt || typeof side.shown !== 'string') continue
+      const difference = sharedStart(text, closestMember(matches, index, text))
+      const from = Math.max(0, difference - changeLead)
+      const context = text.slice(from, difference + changeLead)
+      cuts.set(text, {...side, shown: `${from > 0 ? '…' : ''}${context}${side.shown}`})
+    }
+  }
+  for (const group of byCut(cuts.keys(), cuts)) if (group.length > 1) for (const text of group) cuts.set(text, {shown: text})
+}
+
 /**
- * Each member's text cut to `limit` as `cut` cuts it, except members whose cuts would read alike though they differ (a
- * long name changed only at its end): each of those is cut against the one it shares the longest start with
- * (`cutBoth`), so it shows where it differs from it, an excerpt where it starts past what they share; any that still
- * read alike are shown whole. With no limit, each is whole unless a narrow line could hide where it differs from that
- * one (`wholeChange`).
+ * With no explicit limit, members wrap and use the same change-centred excerpts as single values. With a limit,
+ * members whose cuts would read alike are cut against the one they share the longest start with (`cutBoth`).
+ * Members that still read alike are shown whole.
  */
 function memberCuts(texts: readonly string[], limit: number | false): Map<string, Cut> {
   const cuts = new Map(texts.map(text => [text, cut(text, limit)]))
   if (limit === false) {
-    // Shown whole, except a member that differs from the one it shares the longest start with inside a word set whole,
-    // which a narrow line would cut before the difference: an excerpt from just before it (`wholeChange`).
-    for (const text of texts) {
-      const others = texts.filter(other => other !== text)
-      if (!others.length) continue
-      const nearest = others.reduce((best, other) => (sharedStart(text, other) > sharedStart(text, best) ? other : best))
-      cuts.set(text, wholeChange(nearest, text)[1])
-    }
+    wholeMemberCuts(cuts)
     return cuts
   }
   for (const group of byCut(new Set(texts), cuts)) {

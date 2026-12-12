@@ -31,7 +31,8 @@ declare global {
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
   var showSignatureChange: (width: number) => void
   var showCutIdentifier: (width: number) => void
-  var showLongWordChange: (width: number, list?: boolean) => void
+  var showLongWordChange: (width: number, list?: boolean | 'shared-endings' | 'shared-prefix', length?: number) => void
+  var showAppendedValue: () => void
   var visiblePills: () => string[]
   var cutWords: () => string[]
   var unpadded: () => ReturnType<typeof unpaddedText>
@@ -205,10 +206,25 @@ globalThis.showCutIdentifier = width => {
  * A change between two values that are one long word each, differing only at its end (a generated name, a key): the
  * word is set whole and cut at its line's end, so drawn whole the two would read alike.
  */
-globalThis.showLongWordChange = (width, list = false) => {
-  const word = 'q'.repeat(60)
+globalThis.showLongWordChange = (width, list = false, length = 61) => {
+  const word = 'q'.repeat(length - 1)
   // As a list's one member replaced, too: its gained and lost members (`MemberChange`).
-  const sides = list ? {before: [`${word}1`], after: [`${word}2`]} : {before: `${word}1`, after: `${word}2`}
+  const values = {before: `${word}1`, after: `${word}2`}
+  const listed = {before: [values.before], after: [values.after]}
+  const members = {removed: [`a${values.before}`, `b${values.before}`], added: [`a${values.after}`, `b${values.after}`]}
+  const changes = list === true ? listed : values
+  const common = 'prefix'.repeat(12)
+  const extended = {removed: members.removed.map(value => common + value), added: members.added.map(value => common + value)}
+  const memberCases = {'shared-endings': members, 'shared-prefix': extended}
+  showValueChange(width, typeof list === 'string' ? {members: memberCases[list]} : changes)
+}
+
+globalThis.showAppendedValue = () => {
+  const before = 'add-labels max 3, only bug, enhancement, question, documentation'
+  showValueChange(390, {before, after: `${before}, priority`, variant: 'text'})
+}
+
+function showValueChange(width: number, sides: Parameters<typeof ValueChange>[0]) {
   flushSync(() => {
     root.render(
       h(

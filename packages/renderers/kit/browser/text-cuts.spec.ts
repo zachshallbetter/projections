@@ -215,6 +215,46 @@ test('a change inside one long word shows where the two values differ, though th
   }
 })
 
+test('list members with the same excerpt retain the start that distinguishes them', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  await target.evaluate(() => globalThis.showLongWordChange(240, 'shared-endings'))
+  const shown = await target.evaluate(() => globalThis.visiblePills())
+  expect(shown).toEqual([
+    expect.stringMatching(/^a.*1$/u),
+    expect.stringMatching(/^b.*1$/u),
+    expect.stringMatching(/^a.*2$/u),
+    expect.stringMatching(/^b.*2$/u),
+  ])
+})
+
+test('list excerpts keep both distinguishing parts when the names share a long start and end', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  await target.evaluate(() => globalThis.showLongWordChange(240, 'shared-prefix'))
+  const shown = await target.evaluate(() => globalThis.visiblePills())
+  expect(shown).toEqual([
+    expect.stringMatching(/a.*1$/u),
+    expect.stringMatching(/b.*1$/u),
+    expect.stringMatching(/a.*2$/u),
+    expect.stringMatching(/b.*2$/u),
+  ])
+})
+
+for (const kind of ['scalar', 'list member'] as const) {
+  test(`a 36-character ${kind} still shows the differing suffix in a 180px card`, async ({page: target}) => {
+    await target.setContent(await textCutPage())
+    await target.evaluate(list => globalThis.showLongWordChange(180, list, 36), kind === 'list member')
+    const shown = await target.evaluate(() => globalThis.visiblePills())
+    expect(shown).toEqual([expect.stringMatching(/1$/u), expect.stringMatching(/2$/u)])
+  })
+}
+
+test('appending a label leaves the multiword value whole', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  await target.evaluate(() => globalThis.showAppendedValue())
+  await expect(target.locator('[data-projections-excerpt]')).toHaveCount(0)
+  await expect(target.getByText(/add-labels max 3, only bug, enhancement, question, documentation, priority/u)).toBeVisible()
+})
+
 /** Frames of the `frame-edges` measure's edge cases (each its own class, as the measure reports a frame and side once). */
 async function unpaddedIn(target: Page, markup: string) {
   await target.setContent(await textCutPage())
