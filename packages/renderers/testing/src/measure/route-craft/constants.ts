@@ -59,7 +59,7 @@ export const routeShapeLimits = {
   radius: 0.5,
   /** The longest straight run into an arrowhead after a smaller turn that meets it: the kit's `arrowHeadReach`, and a half. */
   leadIn: 17.5,
-  /** How far two straight runs may differ in direction, in degrees, and still be one run rather than a corner. */
+  /** How far the tangents at a join may turn, in degrees, before the join counts as a kink. */
   degrees: 2,
   /** How far a run may stray from across or along the page, in degrees, and still be square to it. */
   squareDegrees: 0.5,

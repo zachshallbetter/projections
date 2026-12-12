@@ -1623,6 +1623,19 @@ test('a route is read from its path data: square runs and standard quarter turns
   assert.equal(routeShapeOf('kink', 'M0,0 L0,40 L60,40 L60,100')?.kinks, 2)
 })
 
+test('link-shape checks the tangent on both sides of a quarter turn', async () => {
+  const {routeShapeOf} = await import('../dist/src/measure/route-shape.js')
+  const turn = 'C40,11.05 48.95,20 60,20'
+  assert.equal(routeShapeOf('smooth', `M40,-40 V0 ${turn} H90`), undefined)
+  assert.equal(routeShapeOf('entry-kink', `M0,0 H40 ${turn} H90`)?.kinks, 1)
+  assert.equal(routeShapeOf('exit-kink', `M40,-40 V0 ${turn} V60`)?.kinks, 1)
+  assert.equal(routeShapeOf('opposed', `M40,40 V0 ${turn} H90`)?.kinks, 1)
+  // Serialized by orthogonalSpline when the last leg is 7 units and its requested lead is 12.
+  const shortLead =
+    'M20.37,29.85 C20.37,28.94 20.37,28.04 20.37,27.13 C20.37,16.08 11.42,7.13 0.37,7.13 C0.37,7.13 0.37,7.13 0.37,7.13 C0.37,4.8 0.37,2.46 0.37,0.13'
+  assert.equal(routeShapeOf('short-lead', shortLead)?.kinks, 1)
+})
+
 test('a small shift drawn as a brief S passes link-shape; stretched into a long swoop, it fails', async () => {
   const {routeShapeOf} = await import('../dist/src/measure/route-shape.js')
   // A brief S as the kit draws one (`briefSpline`): down, a bend of 20 turning 30°, a straight slant, a bend back down.
@@ -1640,6 +1653,8 @@ test('a small shift drawn as a brief S passes link-shape; stretched into a long 
     )
   }
   assert.equal(routeShapeOf('brief', briefPath(4)), undefined)
+  const kink = briefPath(4).replace(/ L[^ ]+,200$/u, ' h40')
+  assert.equal(routeShapeOf('brief-exit-kink', kink)?.kinks, 1)
   const swoop = routeShapeOf('swoop', briefPath(60))
   assert.equal(swoop?.swoops?.length, 1)
   assert.ok(swoop.swoops[0].extent > 40, JSON.stringify(swoop))

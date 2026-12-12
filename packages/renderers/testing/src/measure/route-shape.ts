@@ -146,7 +146,7 @@ function briefAt(parts: readonly Stretch[], index: number): Brief | undefined {
  * How a route's path data breaks the kit's shape: every straight run across or along the page (horizontal or
  * vertical), every turn a quarter circle of `routeShapeLimits.standardRadius`, and a smaller turn only where it uses up
  * a short leg: it meets another turn directly, the route's start, or the straight lead-in into its arrowhead (at most
- * `routeShapeLimits.leadIn`). A corner with no turn is a kink. The one exception is a brief S (`briefAt`): a sideways
+ * `routeShapeLimits.leadIn`). A sharp join between consecutive stretches is a kink. The one exception is a brief S (`briefAt`): a sideways
  * shift of less than two standard turns drawn as two matching bends and a short slant, reaching no further along than
  * two standard turns; one that reaches further, or slants longer, is a swoop. Undefined when it breaks nothing, or its
  * data isn't read (see `pathCubics`).
@@ -160,7 +160,10 @@ export function routeShapeOf(id: string, d: string): RouteShape | undefined {
     curves: {degrees: number; radius: number}[] = [],
     radii: number[] = [],
     swoops: {shift: number; extent: number; slant: number}[] = []
-  let kinks = 0
+  const kinks = parts.reduce((count, part, index) => {
+    const next = parts[index + 1]
+    return next && distance(part.to, next.from) <= routeShapeLimits.tolerance && !sameWay(part, next) ? count + 1 : count
+  }, 0)
   const round = (value: number) => Math.round(value * routeShapeLimits.precision) / routeShapeLimits.precision
   const {standardRadius, radius: leeway, leadIn} = routeShapeLimits
   for (let index = 0; index < parts.length; index++) {
@@ -176,8 +179,6 @@ export function routeShapeOf(id: string, d: string): RouteShape | undefined {
     }
     if (part.kind === 'straight') {
       if (!squareToPage(part.from, part.to)) diagonal.push(round(part.length))
-      // Two straight runs meeting at an angle: a corner drawn without a turn.
-      if (after?.kind === 'straight' && !sameWay(part, after)) kinks++
       continue
     }
     if (!part.quarter) {
@@ -198,12 +199,11 @@ export function routeShapeOf(id: string, d: string): RouteShape | undefined {
   return Object.keys(report).length > 1 ? report : undefined
 }
 
-/** Whether two straight runs head the same way, one continuing the other. */
-function sameWay(a: {from: Point; to: Point}, b: {from: Point; to: Point}): boolean {
-  const ax = a.to.x - a.from.x,
-    ay = a.to.y - a.from.y,
-    bx = b.to.x - b.from.x,
-    by = b.to.y - b.from.y
-  const cross = Math.abs(ax * by - ay * bx) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1)
-  return cross <= Math.sin((routeShapeLimits.degrees * Math.PI) / halfTurnDegrees) && ax * bx + ay * by > 0
+/** Whether the arriving and departing tangents follow the same direction at a join. */
+function sameWay(a: Stretch, b: Stretch): boolean {
+  const approach = a.kind === 'turn' ? tangent(a.to, a.cubic[2], a.cubic[1], a.from) : a.from
+  const departure = b.kind === 'turn' ? tangent(b.from, b.cubic[1], b.cubic[2], b.to) : b.to
+  const incoming = unit(approach, a.to)
+  const outgoing = unit(b.from, departure)
+  return incoming.x * outgoing.x + incoming.y * outgoing.y >= Math.cos((routeShapeLimits.degrees * Math.PI) / halfTurnDegrees)
 }
