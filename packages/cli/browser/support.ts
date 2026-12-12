@@ -16,6 +16,6 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** `value` checked by `guard`; an error naming `what` when it isn't what the spec reads. */
 export function checked<T>(value: unknown, guard: (value: unknown) => value is T, what: string): T {
-  if (!guard(value)) throw new Error(`${what} isn't what this spec reads: ${JSON.stringify(value)}`)
+  if (!guard(value)) throw new Error(`${what} isn't what this spec reads`)
   return value
 }

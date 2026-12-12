@@ -81,33 +81,62 @@ test.afterAll(async () => {
 })
 
 /** A viewer's state, as the control API reports it and these tests read it. */
+interface ViewerSelection {
+  selection?: string | null
+  mode?: string | null
+}
 interface ViewerState {
   pages: number
-  views: {selection?: string; mode?: string}[]
-  page?: {
-    view?: {status?: string}
-    selection?: string
-    mode?: string
-    theme?: {seeded?: boolean; ignored?: string}
-    summary?: {projection?: string; failures?: unknown[]}
-  }
-  state: {mode?: string; projection?: string; chosenBy?: string}
+  views: ViewerSelection[]
+  page?:
+    | (ViewerSelection & {
+        view?: {status?: string | null} | null
+        theme?: {seeded?: boolean | null; ignored?: string | null} | null
+        summary?: {projection?: string | null; failures?: unknown[] | null} | null
+      })
+    | null
+  state: {mode?: string | null; projection?: string | null; chosenBy?: string | null}
 }
+
+/** The `current_view` tool's result. */
+interface CurrentView {
+  content: [{text: string}]
+  structuredContent: {mode?: string | null; pages?: number | null}
+}
+
+const optional = (value: unknown, matches: (value: unknown) => boolean) => value === undefined || value === null || matches(value)
+const isString = (value: unknown) => typeof value === 'string'
+const isPageCount = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+const optionalString = (value: unknown) => optional(value, isString)
+const optionalRecord = (value: unknown, matches: (record: Record<string, unknown>) => boolean) =>
+  optional(value, record => isRecord(record) && matches(record))
+const hasSelection = (value: Record<string, unknown>) => optionalString(value.selection) && optionalString(value.mode)
+const isViewerPage = (value: Record<string, unknown>) =>
+  hasSelection(value) &&
+  optionalRecord(value.view, view => optionalString(view.status)) &&
+  optionalRecord(value.theme, theme => optional(theme.seeded, seeded => typeof seeded === 'boolean') && optionalString(theme.ignored)) &&
+  optionalRecord(value.summary, summary => optionalString(summary.projection) && optional(summary.failures, Array.isArray))
+
+const isViewerState = (value: unknown): value is ViewerState =>
+  isRecord(value) &&
+  isPageCount(value.pages) &&
+  Array.isArray(value.views) &&
+  value.views.every(view => isRecord(view) && hasSelection(view)) &&
+  optionalRecord(value.page, isViewerPage) &&
+  isRecord(value.state) &&
+  optionalString(value.state.mode) &&
+  optionalString(value.state.projection) &&
+  optionalString(value.state.chosenBy)
+
 const isCurrentView = (value: unknown): value is CurrentView =>
   isRecord(value) &&
   Array.isArray(value.content) &&
   value.content.length === 1 &&
   isRecord(value.content[0]) &&
   typeof value.content[0].text === 'string' &&
-  isRecord(value.structuredContent)
-/** The control API's state: these tests read its pages, views and state, and the page's fields only as optional. */
-const isViewerState = (value: unknown): value is ViewerState =>
-  isRecord(value) && typeof value.pages === 'number' && Array.isArray(value.views) && isRecord(value.state)
-/** The `current_view` tool's result. */
-interface CurrentView {
-  content: [{text: string}]
-  structuredContent: {mode?: string; pages?: number}
-}
+  isRecord(value.structuredContent) &&
+  optionalString(value.structuredContent.mode) &&
+  optional(value.structuredContent.pages, isPageCount)
 
 function request(path: string, body?: unknown) {
   return fetch(new URL(path, url), {
