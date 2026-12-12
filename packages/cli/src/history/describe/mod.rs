@@ -100,7 +100,7 @@ impl<'a> Facts<'a> {
     pub fn read(runner: &'a Runner, projection: Option<&str>) -> Result<Self> {
         let root = runner.repository_root()?;
         let (pairs, state) = super::gather(runner, projection)?;
-        let ahead = state.merge_base.as_deref().and_then(|base| count(runner, &root, base, "HEAD"));
+        let ahead = state.branch_merge_base().and_then(|base| count(runner, &root, base, "HEAD"));
         Ok(Self {
             runner,
             root,

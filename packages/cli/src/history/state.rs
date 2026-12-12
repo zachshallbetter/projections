@@ -69,9 +69,10 @@ impl State {
             .ok()
             .map(|name| name.trim().to_owned());
         let default_branch = super::default_branch(runner, root);
-        let merge_base = match (&branch, &default_branch, &head) {
-            (Some(branch), Some(default), Some(_)) if branch != default => runner
-                .git_text(root, &["merge-base", "HEAD", default])
+        let merge_base = match (&default_branch, &head) {
+            (Some(default), Some(head)) if branch.as_ref() == Some(default) => Some(head.clone()),
+            (Some(default), Some(head)) => runner
+                .git_text(root, &["merge-base", "--end-of-options", head, default])
                 .ok()
                 .map(|commit| commit.trim().to_owned()),
             _ => None,
@@ -87,6 +88,14 @@ impl State {
         }
     }
 
+    /// The merge base for the Branch changes choice, which requires a named topic branch.
+    pub fn branch_merge_base(&self) -> Option<&str> {
+        match (&self.branch, &self.default_branch) {
+            (Some(branch), Some(default)) if branch != default => self.merge_base.as_deref(),
+            _ => None,
+        }
+    }
+
     /// Candidates, in the order the default is chosen from.
     pub fn candidates(&self, runner: &Runner, root: &Path, bookmarks: &[Value], projection: Option<&str>) -> Vec<Value> {
         let mut candidates: Vec<Value> = Vec::new();
@@ -99,7 +108,7 @@ impl State {
                 "label": bookmark["title"], "source": "bookmark", "bookmark": bookmark["id"],
             }));
         }
-        if let (Some(base), Some(branch), Some(default)) = (&self.merge_base, &self.branch, &self.default_branch) {
+        if let (Some(base), Some(branch), Some(default)) = (self.branch_merge_base(), &self.branch, &self.default_branch) {
             candidates.push(json!({
                 "before": base, "after": WORKING_TREE,
                 "label": format!("{branch} since {default}"), "source": "merge-base",

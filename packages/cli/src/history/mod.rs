@@ -102,7 +102,7 @@ pub(crate) fn gather(runner: &Runner, projection: Option<&str>) -> Result<(Value
     let default = default_pair(&suggestions, state.head.is_some());
     let mut response = json!({
         "head": {"commit": state.head, "branch": state.branch, "dirty": state.dirty},
-        "defaultBranch": state.default_branch, "mergeBase": state.merge_base,
+        "defaultBranch": state.default_branch, "mergeBase": state.branch_merge_base(),
         "bookmarks": bookmarks, "tags": tags, "branches": branches,
         "suggestions": suggestions, "default": default,
     });

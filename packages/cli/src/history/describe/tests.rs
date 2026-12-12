@@ -81,6 +81,68 @@ fn a_repository_without_commits_opens_on_your_files_alone() {
 }
 
 #[test]
+fn a_detached_head_reports_the_default_branch_merge_base_without_suggesting_branch_changes() {
+    let directory = repository();
+    let root = directory.path();
+    write(root, "base.txt", "base\n");
+    commit(root, "Start");
+    let start = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "--detach", &start]);
+    write(root, "feature.txt", "feature\n");
+    commit(root, "Add feature");
+    let feature = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "main"]);
+    write(root, "main.txt", "main\n");
+    commit(root, "Advance main");
+    let default = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "--quiet", "--detach", &feature]);
+
+    for (opening, choice) in [(Opening::Review, "last-commit"), (Opening::LocalEdits, "now")] {
+        let view = described(
+            root,
+            &Request {
+                opening,
+                choices: true,
+                ..Request::default()
+            },
+        );
+        assert_eq!(view["base"]["commit"], default);
+        let before = view["base"]["mergeBase"].as_str().unwrap();
+        assert_eq!(before, start);
+        assert_eq!(git(root, &["diff", "--name-status", before, &feature]), "A\tfeature.txt");
+        assert_eq!(view["base"]["ahead"], Value::Null);
+        assert_eq!(view["head"]["branch"], Value::Null);
+        assert_eq!(view["choice"]["id"], choice);
+        let branch = view["choices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["id"] == "branch")
+            .unwrap();
+        assert_eq!(branch["available"], false);
+    }
+
+    git(root, &["checkout", "--quiet", "main"]);
+    let same_branch = described(root, &Request::default());
+    assert_eq!(same_branch["base"]["mergeBase"], default);
+}
+
+#[test]
+fn unrelated_histories_have_no_default_branch_merge_base() {
+    let directory = repository();
+    let root = directory.path();
+    commit(root, "Start");
+    let default = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["switch", "--quiet", "--orphan", "unrelated"]);
+    commit(root, "Independent root");
+    git(root, &["checkout", "--quiet", "--detach", "HEAD"]);
+
+    let view = described(root, &Request::default());
+    assert_eq!(view["base"]["commit"], default);
+    assert_eq!(view["base"]["mergeBase"], Value::Null);
+}
+
+#[test]
 fn branch_changes_name_both_sides_and_count_the_commits() {
     let directory = repository();
     let root = directory.path();

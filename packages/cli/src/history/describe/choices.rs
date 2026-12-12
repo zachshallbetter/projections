@@ -79,7 +79,7 @@ fn listed_pair(item: &Value) -> Pair {
 
 /// Whether `HEAD` is ahead of the default branch: on another branch whose merge base isn't `HEAD`.
 pub(super) fn ahead(facts: &Facts) -> bool {
-    matches!((&facts.state.merge_base, &facts.state.head), (Some(base), Some(head)) if base != head)
+    matches!((facts.state.branch_merge_base(), facts.state.head.as_deref()), (Some(base), Some(head)) if base != head)
 }
 
 /// The pair a choice shows now, or none when it doesn't apply here (Branch changes on the default branch, say).
@@ -89,7 +89,7 @@ pub fn resolve(choice: &Choice, facts: &Facts) -> Option<Pair> {
     match id {
         "now" => Some(Pair::new(None, WORKING_TREE)),
         "uncommitted" => head.then(|| Pair::new(Some("HEAD"), WORKING_TREE)),
-        "branch" => facts.state.merge_base.as_deref().map(|base| Pair::new(Some(base), WORKING_TREE)),
+        "branch" => facts.state.branch_merge_base().map(|base| Pair::new(Some(base), WORKING_TREE)),
         "last-commit" => suggestion(facts, "parent").map(listed_pair),
         "release" => suggestion(facts, "tag").map(listed_pair),
         "custom" => choice.pair.clone(),
@@ -110,6 +110,7 @@ pub fn unavailable(choice: &Choice, facts: &Facts) -> Option<String> {
         "uncommitted" | "last-commit" => "no commits yet".to_owned(),
         "branch" => match (&state.branch, &state.default_branch) {
             (Some(branch), Some(default)) if branch == default => format!("you're on {branch}"),
+            (None, Some(_)) if state.head.is_some() => "HEAD is detached".to_owned(),
             (_, Some(default)) => format!("no merge base with {default}"),
             _ => "no default branch".to_owned(),
         },

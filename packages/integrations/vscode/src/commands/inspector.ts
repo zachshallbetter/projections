@@ -27,9 +27,8 @@ export function inspectorCommands(services: Services): vscode.Disposable[] {
         // The default branch and the merge base, by the one policy every surface uses: the CLI's.
         const {base} = await services.withBackend(panel.source.folder, runner => describeView(runner, {}))
         if (!base.ref) throw new Error('This repository has no origin/HEAD, main or master branch to compare with')
-        // On the default branch itself, where there is no merge base to leave, its own commit.
-        const before = base.mergeBase ?? base.commit
-        if (!before) throw new Error(`${base.ref} doesn't name a commit here`)
+        const before = base.mergeBase
+        if (!before) throw new Error(`No common ancestor with ${base.ref}`)
         await panel.control({op: 'setPair', before, after: 'HEAD'})
         output.info(`Comparing ${base.ref} (merge base ${before.slice(0, 8)}) → HEAD`)
       } catch (error) {
