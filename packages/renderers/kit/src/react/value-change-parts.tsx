@@ -95,20 +95,26 @@ function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[
 }
 
 /** A member's longest shared prefix is with one of its neighbours in lexical order. */
+function closestMember(ordered: readonly string[], index: number, text: string): string {
+  const previous = ordered[index - 1] ?? ''
+  const next = ordered[index + 1] ?? ''
+  return sharedStart(text, previous) >= sharedStart(text, next) ? previous : next
+}
+
 function wholeMemberCuts(cuts: Map<string, Cut>): void {
   const ordered = [...cuts.keys()].toSorted()
-  for (const [index, text] of ordered.entries()) {
-    const previous = ordered[index - 1] ?? ''
-    const next = ordered[index + 1] ?? ''
-    const nearest = sharedStart(text, previous) >= sharedStart(text, next) ? previous : next
-    cuts.set(text, wholeChange(nearest, text)[1])
-  }
-  // Different names can have the same ending. Keep the start when an excerpt alone would make them read alike.
+  for (const [index, text] of ordered.entries()) cuts.set(text, wholeChange(closestMember(ordered, index, text), text)[1])
+  // Different names can have the same ending. Show where their names diverge as well as where each member changed.
   for (const group of byCut(cuts.keys(), cuts)) {
     if (group.length < 2) continue
-    for (const text of group) {
+    const matches = group.toSorted()
+    for (const [index, text] of matches.entries()) {
       const side = cuts.get(text)
-      if (side?.excerpt && typeof side.shown === 'string') cuts.set(text, {...side, shown: `${text.slice(0, changeLead)}${side.shown}`})
+      if (!side?.excerpt || typeof side.shown !== 'string') continue
+      const difference = sharedStart(text, closestMember(matches, index, text))
+      const from = Math.max(0, difference - changeLead)
+      const context = text.slice(from, difference + changeLead)
+      cuts.set(text, {...side, shown: `${from > 0 ? '…' : ''}${context}${side.shown}`})
     }
   }
   for (const group of byCut(cuts.keys(), cuts)) if (group.length > 1) for (const text of group) cuts.set(text, {shown: text})
