@@ -331,13 +331,14 @@ export class FolderModel implements vscode.Disposable {
    */
   choose(choice: Choice): Promise<void> {
     const was = {choice: this.remembered, automatic: this.automatic}
+    const viewAtPick = this.view
     this.remembered = choice
     void this.memento.update(this.choiceKey, choice)
     // Tabs, the side bar and the status bar follow once the CLI has described the pick, in one update, so nothing names
     // it before the CLI has; when the CLI can't answer, the pair the CLI resolved it to before.
     const described = (view: ViewDescription | undefined) => {
-      // A later pick replaced this one: its own description updates the tabs.
-      if (this.remembered !== choice) return
+      // Keep a newer pick or a view that a refresh already applied for this pick.
+      if (this.remembered !== choice || this.view !== viewAtPick) return
       // The pair as it is when the pick applies: a refresh meanwhile may have moved the tabs already.
       const before = {...was, pair: this.pair}
       if (view) {

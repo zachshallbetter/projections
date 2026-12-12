@@ -40,7 +40,7 @@ const other = {id: 'pr:13', pair: {before: base, after: 'd'.repeat(40)}, title: 
 
 /** The CLI's description of a pick, as it answers `GET /api/view`. */
 function answer(choice) {
-  const view = described(listed(choice.id, `PR #${choice.id.slice(3)}`, choice.pair), [])
+  const view = described(listed(choice.id, choice.title ?? choice.id, choice.pair), [])
   view.choice.automatic = false
   return {status: 200, body: view}
 }
@@ -49,7 +49,13 @@ function answer(choice) {
 function folder(context) {
   const asked = []
   const runner = {
-    request: () => {
+    request: ({path}) => {
+      if (path.startsWith('/api/definitions?')) {
+        const ref = new URLSearchParams(path.split('?')[1]).get('ref')
+        return Promise.resolve({status: 200, body: {definitions: [], policies: [], rules: [], invalid: [], ref, executionAuthorized: false}})
+      }
+      if (path === '/api/definition-edits') return Promise.resolve({status: 200, body: {edits: {}, prefix: ''}})
+      if (!path.startsWith('/api/view?')) return Promise.resolve({status: 404, body: {}})
       const reply = Promise.withResolvers()
       asked.push(reply)
       return reply.promise
@@ -121,4 +127,36 @@ test('a pick whose pair a refresh already moved the tabs to sends nothing more',
   await picked
   assert.deepEqual(model.pair, pushed.pair)
   assert.equal(updates(), 0)
+})
+
+test('a refresh and re-pick that resolve to the same head send one notification total', async context => {
+  const {model, asked, updates} = folder(context)
+  const pick = model.choose(pushed)
+  await settled()
+  const refresh = model.refresh()
+  await settled()
+  asked[1].resolve(answer(pushed))
+  await refresh
+  assert.deepEqual(model.pair, pushed.pair)
+  asked[0].resolve(answer(pushed))
+  await pick
+  assert.equal(updates(), 1)
+})
+
+test('an older branch description leaves a newer base already applied by refresh in place', async context => {
+  const {model, asked, updates} = folder(context)
+  const branch = {id: 'branch'}
+  const older = {...branch, pair: {before: base, after: 'working-tree'}}
+  const newer = {...branch, pair: {before: 'e'.repeat(40), after: 'working-tree'}}
+  const pick = model.choose(branch)
+  await settled()
+  const refresh = model.refresh()
+  await settled()
+  asked[1].resolve(answer(newer))
+  await refresh
+  assert.deepEqual(model.pair, newer.pair)
+  asked[0].resolve(answer(older))
+  await pick
+  assert.deepEqual(model.pair, newer.pair)
+  assert.equal(updates(), 1)
 })
