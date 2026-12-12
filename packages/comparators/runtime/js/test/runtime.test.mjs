@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {Worker} from 'node:worker_threads'
 import {ComparatorRuntimeError} from '../dist/node.js'
 import {
   inspectModule,
@@ -285,4 +286,38 @@ test("a worker's reply is checked: a code it can't fail with, or no message, is 
     })
   }
   assert.deepEqual(await runInWorker(replying({ok: true, value: {changes: []}}), request, 1000), {changes: []})
+})
+
+test('the Node worker gets its own copy of only the selected shared bytes', async context => {
+  const {prepare, settings} = await import('../dist/host.js')
+  const {run} = await import('../dist/node-worker.js')
+  const bounds = settings({})
+  const request = await prepare(comparator(comparison), input, bounds)
+  const shared = new Uint8Array(new SharedArrayBuffer(request.input.length + 2)).fill(0xff)
+  const selected = shared.subarray(1, -1)
+  selected.set(request.input)
+  const post = Worker.prototype.postMessage
+  const observed = context.mock.method(Worker.prototype, 'postMessage', function (message, transfer) {
+    // Change the sender's view before the real worker can read it.
+    shared.fill(0)
+    assert.deepEqual(message.input, request.input)
+    assert.ok(message.input.buffer instanceof ArrayBuffer)
+    assert.equal(message.input.buffer.byteLength, request.input.byteLength)
+    assert.deepEqual(transfer, [message.input.buffer])
+    return post.call(this, message, transfer)
+  })
+  assert.deepEqual(await run({...request, input: selected}, bounds.deadlineMs), JSON.parse(comparison))
+  assert.equal(observed.mock.callCount(), 1)
+})
+
+test('the Node worker still transfers an ordinary input buffer', async () => {
+  const {prepare, settings} = await import('../dist/host.js')
+  const {run} = await import('../dist/node-worker.js')
+  const bounds = settings({})
+  const request = await prepare(comparator(comparison), input, bounds)
+  const buffer = request.input.buffer
+  assert.ok(buffer.byteLength > 0)
+  const result = run(request, bounds.deadlineMs)
+  assert.equal(buffer.byteLength, 0)
+  assert.deepEqual(await result, JSON.parse(comparison))
 })
