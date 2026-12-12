@@ -193,3 +193,56 @@ test("a word cut short in a card's field keeps the card's padding: only what is 
     expect(await target.evaluate(() => globalThis.unpadded()), `${width}px`).toEqual([])
   }
 })
+
+test('frame-edges skips a line that an inner box hides vertically', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  const reported = await target.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <div class="hidden-line-frame" style="width:160px;border:1px solid black">
+        <div style="height:4px;overflow:hidden;position:relative">
+          <span style="position:absolute;left:0;top:16px;white-space:nowrap">hidden line</span>
+        </div>
+      </div>
+      <div class="visible-line-frame" style="width:160px;border:1px solid black">visible line</div>`,
+    )
+    return globalThis.unpadded()
+  })
+  expect(reported.map(item => item.text)).toEqual(['visible line'])
+})
+
+test('frame-edges clips text inside the border of an inner overflow box', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  const reported = await target.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <div class="bordered-clip-frame" style="width:160px;border:1px solid black">
+        <span style="display:inline-block;box-sizing:border-box;width:100%;padding-left:8px;
+            border-right:8px solid transparent;white-space:nowrap;overflow:hidden">
+          com.example.identifier.that.is.much.longer.than.the.displayed.column
+        </span>
+      </div>`,
+    )
+    return globalThis.unpadded()
+  })
+  expect(reported).toEqual([])
+})
+
+test('frame-edges still checks text painted within an inner vertical overflow clip margin', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  test.skip(!(await target.evaluate(() => CSS.supports('overflow-clip-margin', '32px'))), 'overflow clip margin unsupported')
+  const reported = await target.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div class="clip-margin-frame" style="width:280px;min-height:40px;border:1px solid black">
+        <div style="height:4px;overflow:clip;overflow-clip-margin:32px;position:relative">
+          <span style="position:absolute;left:0;top:8px;white-space:nowrap">visible within the margin</span>
+        </div>
+      </div>`,
+    )
+    return globalThis.unpadded()
+  })
+  expect(reported.map(({text, side}) => [text, side])).toEqual([['visible within the margin', 'left']])
+})

@@ -2,6 +2,7 @@
 import type {CoveredFrame} from '../../types.js'
 import {framePaddingFloor, framePaddingQuote, framePaddingSteps, overflowSlack} from '../../constants.js'
 import {describe, px, visible, visuallyHidden} from '../paint.js'
+import {paddingBox} from '../text-geometry.js'
 import {drawsSide, type Side} from './sides.js'
 
 /** The sides a line of text is measured from: its start and end. Above and below, a line box's leading is its room. */
@@ -34,13 +35,24 @@ function frameOf(element: Element): Element | undefined {
  * its gap.
  */
 function drawnPart(line: DOMRect, element: Element, frame: Element): DOMRect | undefined {
-  let [left, right] = [line.left, line.right]
+  let [left, right, top, bottom] = [line.left, line.right, line.top, line.bottom]
   for (let node: Element | null = element; node && node !== frame; node = node.parentElement) {
-    if (getComputedStyle(node).overflowX === 'visible') continue
-    const box = node.getBoundingClientRect()
-    ;[left, right] = [Math.max(left, box.left), Math.min(right, box.right)]
+    const style = getComputedStyle(node)
+    const clipX = style.overflowX !== 'visible'
+    const clipY = style.overflowY !== 'visible'
+    if (!(clipX || clipY) || !(node instanceof HTMLElement) || style.display === 'inline' || style.display === 'contents') continue
+    const box = paddingBox(node, style)
+    if (clipX) {
+      left = Math.max(left, box.left)
+      right = Math.min(right, box.right)
+    }
+    if (clipY) {
+      top = Math.max(top, box.top)
+      bottom = Math.min(bottom, box.bottom)
+    }
+    if (right <= left || bottom <= top) return undefined
   }
-  return right > left ? new DOMRect(left, line.top, right - left, line.height) : undefined
+  return new DOMRect(left, top, right - left, bottom - top)
 }
 
 /** How far a line is from its frame's inside on one side, CSS px: negative where it runs under the edge (scrolled). */
