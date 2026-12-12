@@ -254,3 +254,36 @@ test("frame-edges leaves a row scrolled under its frame's edge to the scroll box
   )
   expect(reported).toEqual([])
 })
+
+test('frame-edges keeps the padding check separate from a flush horizontal scrollport', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  const measured = await target.evaluate(() => {
+    const line = (name: string) => `${name} contains enough words to reach well past the edge of this scrollport`
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <div class="flush-frame" style="width:160px;border:1px solid black">
+        <div class="flush-scroll" style="overflow-x:auto;white-space:nowrap">${line('scrolled')}</div>
+      </div>
+      <div class="inset-frame" style="width:160px;border:1px solid black">
+        <div class="inset-scroll" style="margin-inline:1px;overflow-x:auto;white-space:nowrap">${line('inset')}</div>
+      </div>
+      <div class="start-frame" style="width:160px;border:1px solid black">
+        <div class="start-scroll" style="overflow-x:auto;white-space:nowrap">${line('unscrolled')}</div>
+      </div>
+      <div class="truncated-frame" style="width:160px;border:1px solid black">
+        <div style="overflow:hidden;padding-left:8px;white-space:nowrap">${line('truncated')}</div>
+      </div>`,
+    )
+    const scrollers = [...document.querySelectorAll<HTMLElement>('.flush-scroll, .inset-scroll')]
+    for (const box of scrollers) box.scrollLeft = 30
+    return {offsets: scrollers.map(box => box.scrollLeft), edges: globalThis.unpadded().map(({text, side}) => [text.split(' ')[0], side])}
+  })
+  expect(measured.offsets).toEqual([30, 30])
+  expect(measured.edges).toEqual([
+    ['inset', 'left'],
+    ['inset', 'right'],
+    ['unscrolled', 'left'],
+    ['truncated', 'right'],
+  ])
+})
