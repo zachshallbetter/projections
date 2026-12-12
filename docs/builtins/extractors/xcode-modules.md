@@ -63,6 +63,9 @@ workspace.
   `version`. Products listed without an explicit package (like a local package
   added as a folder) are matched to the unique referenced local package that
   declares them, or otherwise reported in `metadata.unresolved`.
+  A local package reference outside the repository is listed in the extraction's
+  limitations. An explicit product from that reference stays unresolved. The
+  extractor still reports the Xcode targets and their other dependencies.
 - **Swift imports.** Reads top-level `import` statements across each target's
   Swift files (from its Sources build phase and Xcode 16 synchronized folders,
   respecting folder exceptions). Importing another target's module marks their
