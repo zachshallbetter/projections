@@ -4145,7 +4145,7 @@
   },
   "packages/renderers/kit/src/index.ts": {
     "@typescript-eslint/no-restricted-imports": {
-      "count": 4
+      "count": 5
     }
   },
   "packages/renderers/kit/src/layout/alignment.ts": {
@@ -4888,6 +4888,11 @@
       "count": 1
     }
   },
+  "packages/renderers/sdk/src/index.ts": {
+    "@typescript-eslint/no-restricted-imports": {
+      "count": 1
+    }
+  },
   "packages/renderers/sdk/src/interactions/anchors.ts": {
     "constants/no-bare-numbers": {
       "count": 2
@@ -4932,7 +4937,7 @@
   },
   "packages/renderers/sdk/src/presentation.ts": {
     "@typescript-eslint/no-restricted-imports": {
-      "count": 1
+      "count": 2
     }
   },
   "packages/renderers/sdk/src/presentation/context.ts": {

@@ -163,8 +163,8 @@ Left out:
   the SDK's and the kit's text classifiers and word rules (`readsAsProse`,
   `codeIn`, `humanizeKind`, `sentenceCase`, `pluralKind`, `identifierParts`,
   `IdentifierText`, `entityKindLine` and the rest), by any package or facade
-  that exports them (the host's included) or by relative path from the module
-  that defines them. The uses and re-exports left are recorded debt, each
+  that exports them (the host's included) or by relative path from a defining
+  module or its re-export. The uses and re-exports left are recorded debt, each
   removed by a follow-up in the [audit](../design/text-heuristics-audit.md). It
   is the TypeScript rule rather than ESLint's `no-restricted-imports` so the two
   blocks' options don't replace each other.

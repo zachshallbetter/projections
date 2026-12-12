@@ -322,11 +322,11 @@ export default defineConfig(
               message: guessedCodeMessage,
             })),
           ],
-          // Within the SDK and the kit, the same names by relative path from the modules that define them
+          // Within the SDK and the kit, the same names by relative path from the defining modules or their re-exports
           // (`../../card-text.js`). Not any relative path: `importNames` flags every `export *`.
           patterns: [
             {
-              regex: String.raw`^\.{1,2}/(.*/)?(kind-nouns|code-text|card-text|counts|identifiers)\.js$`,
+              regex: String.raw`^\.{1,2}/(.*/)?(kind-nouns|code-text|card-text|counts|identifiers|summary|presentation)\.js$`,
               importNames: textHeuristics,
               message: textHeuristicMessage,
             },
