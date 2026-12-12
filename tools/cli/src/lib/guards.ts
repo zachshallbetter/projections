@@ -70,9 +70,21 @@ export function shape<F extends Fields>(fields: F): Guard<Shape<F>> {
     })
 }
 
+/** Parse JSON, naming its source and any available line and column without echoing malformed input. */
+export function parseJsonValue(text: string, what: string): unknown {
+  try {
+    const value: unknown = JSON.parse(text)
+    return value
+  } catch (error) {
+    const location = error instanceof SyntaxError ? / \(line \d+ column \d+\)$/u.exec(error.message)?.[0] : undefined
+    // eslint-disable-next-line preserve-caught-error -- The native error may quote the input; retain only its location.
+    throw new SyntaxError(`${what} contains invalid JSON${location ?? ''}`)
+  }
+}
+
 /** `text` parsed as JSON and checked by `guard`; `what` names it in the error when it isn't what the guard expects. */
 export function parseJson<T>(text: string, guard: Guard<T>, what: string): T {
-  const parsed: unknown = JSON.parse(text)
+  const parsed = parseJsonValue(text, what)
   if (!guard(parsed)) throw new Error(`${what} isn't the JSON expected: ${preview(text)}`)
   return parsed
 }
