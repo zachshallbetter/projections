@@ -193,3 +193,89 @@ test("a word cut short in a card's field keeps the card's padding: only what is 
     expect(await target.evaluate(() => globalThis.unpadded()), `${width}px`).toEqual([])
   }
 })
+
+test('frame-edges keeps the padding check separate from a flush horizontal scrollport', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  const measured = await target.evaluate(() => {
+    const line = (name: string) => `${name} contains enough words to reach well past the edge of this scrollport`
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <div class="flush-frame" style="width:160px;border:1px solid black">
+        <div class="flush-scroll" style="overflow-x:auto;white-space:nowrap">${line('scrolled')}</div>
+      </div>
+      <div class="inset-frame" style="width:160px;border:1px solid black">
+        <div class="inset-scroll" style="margin-inline:1px;overflow-x:auto;white-space:nowrap">${line('inset')}</div>
+      </div>
+      <div class="start-frame" style="width:160px;border:1px solid black">
+        <div class="start-scroll" style="overflow-x:auto;white-space:nowrap">${line('unscrolled')}</div>
+      </div>
+      <div class="truncated-frame" style="width:160px;border:1px solid black">
+        <div style="overflow:hidden;padding-left:8px;white-space:nowrap">${line('truncated')}</div>
+      </div>`,
+    )
+    const scrollers = [...document.querySelectorAll<HTMLElement>('.flush-scroll, .inset-scroll')]
+    for (const box of scrollers) box.scrollLeft = 30
+    return {offsets: scrollers.map(box => box.scrollLeft), edges: globalThis.unpadded().map(({text, side}) => [text.split(' ')[0], side])}
+  })
+  expect(measured.offsets).toEqual([30, 30])
+  expect(measured.edges).toEqual([
+    ['inset', 'left'],
+    ['inset', 'right'],
+    ['unscrolled', 'left'],
+    ['truncated', 'right'],
+  ])
+})
+
+test('frame-edges skips a line that an inner box hides vertically', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  const reported = await target.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <div class="hidden-line-frame" style="width:160px;border:1px solid black">
+        <div style="height:4px;overflow:hidden;position:relative">
+          <span style="position:absolute;left:0;top:16px;white-space:nowrap">hidden line</span>
+        </div>
+      </div>
+      <div class="visible-line-frame" style="width:160px;border:1px solid black">visible line</div>`,
+    )
+    return globalThis.unpadded()
+  })
+  expect(reported.map(item => item.text)).toEqual(['visible line'])
+})
+
+test('frame-edges clips text inside the border of an inner overflow box', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  const reported = await target.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `
+      <div class="bordered-clip-frame" style="width:160px;border:1px solid black">
+        <span style="display:inline-block;box-sizing:border-box;width:100%;padding-left:8px;
+            border-right:8px solid transparent;white-space:nowrap;overflow:hidden">
+          com.example.identifier.that.is.much.longer.than.the.displayed.column
+        </span>
+      </div>`,
+    )
+    return globalThis.unpadded()
+  })
+  expect(reported).toEqual([])
+})
+
+test('frame-edges still checks text painted within an inner vertical overflow clip margin', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  test.skip(!(await target.evaluate(() => CSS.supports('overflow-clip-margin', '32px'))), 'overflow clip margin unsupported')
+  const reported = await target.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div class="clip-margin-frame" style="width:280px;min-height:40px;border:1px solid black">
+        <div style="height:4px;overflow:clip;overflow-clip-margin:32px;position:relative">
+          <span style="position:absolute;left:0;top:8px;white-space:nowrap">visible within the margin</span>
+        </div>
+      </div>`,
+    )
+    return globalThis.unpadded()
+  })
+  expect(reported.map(({text, side}) => [text, side])).toEqual([['visible within the margin', 'left']])
+})

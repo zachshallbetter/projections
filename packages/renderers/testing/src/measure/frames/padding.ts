@@ -2,6 +2,7 @@
 import type {CoveredFrame} from '../../types.js'
 import {framePaddingFloor, framePaddingQuote, framePaddingSteps, overflowSlack} from '../../constants.js'
 import {describe, px, visible, visuallyHidden} from '../paint.js'
+import {paddingBox} from '../text-geometry.js'
 import {drawsSide, type Side} from './sides.js'
 
 /** The sides a line of text is measured from: its start and end. Above and below, a line box's leading is its room. */
@@ -33,14 +34,33 @@ function frameOf(element: Element): Element | undefined {
  * The frame's own clipping isn't applied: a line that runs under its edge (a row scrolled sideways) is told apart by
  * its gap.
  */
-function drawnPart(line: DOMRect, element: Element, frame: Element): DOMRect | undefined {
-  let [left, right] = [line.left, line.right]
+function drawnPart(line: DOMRect, element: Element, frame: Element) {
+  let [left, right, top, bottom] = [line.left, line.right, line.top, line.bottom]
+  const scrollEdges = {left: false, right: false}
   for (let node: Element | null = element; node && node !== frame; node = node.parentElement) {
-    if (getComputedStyle(node).overflowX === 'visible') continue
-    const box = node.getBoundingClientRect()
-    ;[left, right] = [Math.max(left, box.left), Math.min(right, box.right)]
+    const style = getComputedStyle(node)
+    const clipX = style.overflowX !== 'visible'
+    const clipY = style.overflowY !== 'visible'
+    if (!(clipX || clipY) || !(node instanceof HTMLElement) || style.display === 'inline' || style.display === 'contents') continue
+    const box = paddingBox(node, style)
+    if (clipX) {
+      const scrolls = (style.overflowX === 'auto' || style.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + overflowSlack
+      if (box.left > left) {
+        left = box.left
+        scrollEdges.left = scrolls
+      }
+      if (box.right < right) {
+        right = box.right
+        scrollEdges.right = scrolls
+      }
+    }
+    if (clipY) {
+      top = Math.max(top, box.top)
+      bottom = Math.min(bottom, box.bottom)
+    }
+    if (right <= left || bottom <= top) return undefined
   }
-  return right > left ? new DOMRect(left, line.top, right - left, line.height) : undefined
+  return {rect: new DOMRect(left, top, right - left, bottom - top), scrollEdges}
 }
 
 /** How far a line is from its frame's inside on one side, CSS px: negative where it runs under the edge (scrolled). */
@@ -75,12 +95,14 @@ export function unpaddedText(root: Element = document.body): CoveredFrame[] {
     for (const whole of range.getClientRects()) {
       if (!whole.width || !whole.height) continue
       // Only what is drawn of it: text a box inside the frame cuts short is hidden past that box's end.
-      const line = drawnPart(whole, parent, frame)
-      if (!line) continue
+      const drawn = drawnPart(whole, parent, frame)
+      if (!drawn) continue
       for (const side of lineSides) {
-        const gap = gapTo(line, frame, side, scale)
+        const gap = gapTo(drawn.rect, frame, side, scale)
         const key = `${describe(frame)} ${side}`
         if (gap <= -overflowSlack || gap >= framePaddingFloor || found.has(key)) continue
+        // A continuing line at a flush scroll edge runs under the frame, just as when the frame itself scrolls.
+        if (drawn.scrollEdges[side] && Math.abs(gap) <= overflowSlack && gapTo(whole, frame, side, scale) <= -overflowSlack) continue
         const words = text.length > framePaddingQuote ? `${text.slice(0, framePaddingQuote)}…` : text
         found.set(key, {element: describe(frame), text: words, side, inset: Math.round(gap * framePaddingSteps) / framePaddingSteps})
       }
