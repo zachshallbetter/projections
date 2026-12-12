@@ -477,3 +477,38 @@ fn excluded_paths_are_not_read() {
             .all(|source| !source.as_str().unwrap().starts_with("exclude/migrations"))
     );
 }
+
+#[test]
+fn an_unresolved_xorm_registry_call_does_not_promote_migration_snapshots() {
+    let file = r#"package models
+
+import "xorm.io/xorm"
+
+type RegisteredModel struct { ID int64 }
+type MigrationSnapshot struct { ID int64 }
+
+func RegisterModel(models ...any) {}
+
+func syncSnapshot(engine *xorm.Engine) error {
+    return engine.Sync(new(MigrationSnapshot))
+}
+"#;
+    let root = scratch("shop", "variadic-registry", &[("models/xorm.go", file)]);
+    let direct = extract(&root, json!({}));
+    std::fs::write(
+        root.join("variadic-registry/models/xorm.go"),
+        format!("{file}\nfunc init() {{\n    models := []any{{new(RegisteredModel)}}\n    RegisterModel(models...)\n}}\n"),
+    )
+    .unwrap();
+    let registered = extract(&root, json!({}));
+    std::fs::remove_dir_all(&root).unwrap();
+    let without_list = labels(&direct, "table");
+    let with_list = labels(&registered, "table");
+    assert!(without_list.iter().any(|table| table == "migration_snapshot"), "{without_list:?}");
+    assert!(!with_list.iter().any(|table| table == "migration_snapshot"), "{with_list:?}");
+    assert!(with_list.iter().any(|table| table == "customers"), "{with_list:?}");
+    let unresolved = registered["metadata"]["unresolved"].as_array().unwrap();
+    assert!(unresolved.iter().any(|item| {
+        item["source"] == "variadic-registry/models/xorm.go" && item["reason"] == "RegisterModel arguments don't statically name a model"
+    }));
+}

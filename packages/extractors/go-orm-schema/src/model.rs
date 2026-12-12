@@ -186,6 +186,13 @@ pub fn models(files: &[File], modules: &[Module]) -> Models {
     let mut order = Vec::new();
     let declares = declares(files);
     for file in files {
+        unresolved.extend(file.unresolved_registries.iter().map(|line| {
+            (
+                file.path.clone(),
+                *line,
+                "RegisterModel arguments don't statically name a model".to_owned(),
+            )
+        }));
         for registration in file.registrations.iter().filter(|registration| declares(registration)) {
             match resolver.resolve(file, registration.qualifier.as_deref(), &registration.name) {
                 Some(key) if resolver.structs.contains_key(&key) => {

@@ -96,6 +96,8 @@ pub struct File {
     /// `TableName()` methods returning a string literal, by receiver type: the table and the method's line.
     pub table_names: BTreeMap<String, (String, usize)>,
     pub registrations: Vec<Registration>,
+    /// Calls to RegisterModel whose arguments did not name a model this reader can resolve.
+    pub unresolved_registries: Vec<usize>,
     /// The xorm name mappers it configures (`GonicMapper`, `SnakeMapper`, `SameMapper`), in order, with what each
     /// call names.
     pub mappers: Vec<(MapperTarget, String)>,
@@ -110,8 +112,7 @@ pub struct File {
 pub fn declares(files: &[File]) -> impl Fn(&Registration) -> bool + use<> {
     let listed = files
         .iter()
-        .flat_map(|file| &file.registrations)
-        .any(|registration| registration.registry);
+        .any(|file| !file.unresolved_registries.is_empty() || file.registrations.iter().any(|registration| registration.registry));
     move |registration| registration.registry || registration.orm == Orm::Gorm || !listed
 }
 
@@ -134,10 +135,24 @@ pub fn read(path: &str, source: &str) -> File {
                     file.table_names.insert(receiver, (table, line));
                 }
                 at += 1;
+                let name = if tokens.get(at).is_some_and(|next| next.is('(')) {
+                    closing(&tokens, at)
+                } else {
+                    at
+                };
+                if tokens.get(name).is_some_and(|token| token.is_ident(REGISTRY)) && is_call(&tokens, name) {
+                    // A wrapper's declaration alone does not establish a registry.
+                    at = name + 1;
+                }
             }
             Some(name) if is_call(&tokens, at) => {
                 if let Some((_, orm)) = REGISTRATIONS.iter().find(|(call, _)| *call == name) {
-                    file.registrations.extend(registered(&tokens, at + 2, *orm, name == REGISTRY));
+                    let registry = name == REGISTRY;
+                    let models = registered(&tokens, at + 2, *orm, registry);
+                    if registry && models.is_empty() {
+                        file.unresolved_registries.push(token.line);
+                    }
+                    file.registrations.extend(models);
                 } else if let Some((_, target)) = MAPPER_CALLS.iter().find(|(call, _)| *call == name) {
                     file.mappers
                         .extend(mapper(&tokens, at + 2).into_iter().map(|mapper| (*target, mapper)));
