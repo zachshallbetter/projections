@@ -338,6 +338,7 @@ export class FolderModel implements vscode.Disposable {
     const described = (view: ViewDescription | undefined) => {
       // A later pick replaced this one: its own description updates the tabs.
       if (this.remembered !== choice) return
+      const previousPair = this.pair
       if (view) {
         this.view = view
         this.resolve('pick')
@@ -345,7 +346,8 @@ export class FolderModel implements vscode.Disposable {
         const pair = resolveChoice(choice, this.facts())
         if (pair) this.follow({choice, pair, automatic: false}, 'pick')
       }
-      if (!same) this.changed.fire()
+      const pairChanged = previousPair !== this.pair && !samePair(previousPair, this.pair)
+      if (!same || pairChanged) this.changed.fire()
     }
     return this.lease
       .current()

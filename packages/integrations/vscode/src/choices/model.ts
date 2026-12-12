@@ -60,7 +60,7 @@ export const pairOf = (id: string): RevisionPair | undefined => {
   return {...(before ? {before} : {}), after: names.slice(at + 2)}
 }
 
-/** Whether two choices are the same choice (a custom pair or a pull request also by its pair). */
+/** Whether two choices name the same picker entry. Custom entries also match by revision pair. */
 export function sameChoice(a: Choice | undefined, b: Choice | undefined): boolean {
   if (!a || a.id !== b?.id) return false
   return a.id === 'custom' ? samePair(a.pair, b.pair) : true
