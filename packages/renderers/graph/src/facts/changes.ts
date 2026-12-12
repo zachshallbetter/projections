@@ -94,7 +94,8 @@ export function cardChanges(
   bases: readonly string[] = [],
 ): FieldLine[] {
   const lines = fieldLines(row, {exclude: shown})
-  const bulky = (line: FieldLine) => [row.before, row.after].some(side => isRecord(side?.data?.[line.key]))
+  const bulky = (line: FieldLine) =>
+    bases.includes(line.key) || holdsBasis(line.key, bases) || [row.before, row.after].some(side => isRecord(side?.data?.[line.key]))
   // A number of a thousand or more reads compactly, as precisely as it takes to tell its two values apart.
   const large = (text: string | undefined): text is string =>
     text !== undefined && /^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= 1000

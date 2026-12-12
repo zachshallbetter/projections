@@ -330,6 +330,20 @@ test("a modified card names the data changes it doesn't mark itself by their key
     const lines = cardChanges(methodModel.entities[0], [], 'en', basisFields(methodModel, methodModel.entities[0]))
     assert.deepEqual(lines, [{key: words, field: 'methods.remove', before: '', after: '', summary: true}])
   }
+  // Beyond the detail limit, an array of generated bases is named without printing its hashes.
+  const methodList = inputs => inputs.map(input => ({summary: 'unchanged', basis: basis(input)}))
+  const listOfBases = withMethods(methodList(['1', '2', '3']))
+  const compareBases = async (inputs, declared = listOfBases) => {
+    const newer = {...declared, entities: [unit({methods: methodList(inputs)})]}
+    const compared = comparisonModel(declared, newer, await engine.compare(declared, newer))
+    return cardChanges(compared.entities[0], [], 'en', basisFields(compared, compared.entities[0]))
+  }
+  assert.deepEqual(await compareBases(['4', '2', '3']), [{key: 'changed', field: 'methods[0].basis', before: '', after: '', summary: true}])
+  assert.deepEqual(await compareBases(['4', '5', '6']), [{key: 'changed', field: 'methods', before: '', after: '', summary: true}])
+  const ordinary = extraction([unit({methods: methodList(['1', '2', '3'])})], [])
+  assert.deepEqual(await compareBases(['4', '5', '6'], ordinary), [
+    {key: 'methods', before: JSON.stringify(methodList(['1', '2', '3'])), after: JSON.stringify(methodList(['4', '5', '6']))},
+  ])
   // A key is named as written, never lowercased or split into words, whatever its shape.
   const keyed = extraction([unit({provedFunctions: 1, 'max_retry-count': 1, HTTPStatus: 1, 'payload in Payment.API': 1})], [])
   const rekeyed = extraction([unit({provedFunctions: 2, 'max_retry-count': 2, HTTPStatus: 2, 'payload in Payment.API': 2})], [])
