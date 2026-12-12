@@ -91,7 +91,10 @@ export function compileTimeline<T>(
   const timed = placed.filter(item => item.slots > 0)
   // From the first timed step's centre to the last's, in slots, their reading included.
   const span = timed.length > 0 ? total - ((timed[0]?.slots ?? 0) + (timed.at(-1)?.slots ?? 0)) / 2 : 0
-  const gap = Math.min(STEP_GAP, span > 0 ? (1 - 2 * EDGE_HEADROOM) / span : STEP_GAP)
+  // The centre span misses the width of the first and last windows. Fit the full weighted
+  // schedule too, with at least one hold before the first window and after the last.
+  const endHoldGap = 1 / (total + stepHoldShare)
+  const gap = Math.min(STEP_GAP, span > 0 ? (1 - 2 * EDGE_HEADROOM) / span : STEP_GAP, endHoldGap)
   let before = 0
   return placed.map(({step, slots, lead, tail, length}) => {
     const centre = before + length / 2

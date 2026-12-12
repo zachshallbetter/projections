@@ -542,6 +542,26 @@ test('a step of more slots moves for longer, keeping every hold and counting its
   // Fractions below one slot count as one.
   assert.equal(timelineSlots(compileTimeline([{index: 0, slots: 0.4}])), 1)
 })
+test('heavy steps at either end fit between the endpoint holds in both directions', () => {
+  const ordinary = {index: 0, kind: 'add', entities: [], relationships: []}
+  const zero = {...ordinary, index: 1, slots: 0}
+  const heavy = {...ordinary, index: 2, kind: 'remove', slots: 8}
+  for (const steps of [[heavy], [heavy, zero, ordinary], [ordinary, zero, heavy]]) {
+    const order = {steps, reverse: 'explicit', reverseSteps: steps.toReversed()}
+    for (const direction of [1, -1]) {
+      const schedule = scheduleSteps(order, direction)
+      for (const step of schedule) {
+        assert.equal(stepProgress(step, 0), 0, `step ${step.index}, direction ${direction}, start`)
+        assert.equal(stepProgress(step, 1), 1, `step ${step.index}, direction ${direction}, end`)
+      }
+      const holds = stepHolds(schedule)
+      const hold = schedule.find(step => step.index === heavy.index).hold
+      assert.ok(holds[0].start === 0 && holds[0].end >= hold - 1e-12)
+      assert.ok(holds.at(-1).end === 1 && holds.at(-1).start <= 1 - hold + 1e-12)
+    }
+  }
+})
+
 test('present lists a row only where it exists, while current keeps a fading row drawn on both sides', async () => {
   const {before, after} = build(star)(1, 1)
   const model = comparisonModel(before, after, await compare(before, after))
