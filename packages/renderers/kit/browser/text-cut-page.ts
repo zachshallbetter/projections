@@ -31,7 +31,7 @@ declare global {
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
   var showSignatureChange: (width: number) => void
   var showCutIdentifier: (width: number) => void
-  var showLongWordChange: (width: number) => void
+  var showLongWordChange: (width: number, kind?: 'list' | 'members' | 'shared-endings') => void
   var visiblePills: () => string[]
   var cutWords: () => string[]
   var unpadded: () => ReturnType<typeof unpaddedText>
@@ -205,8 +205,15 @@ globalThis.showCutIdentifier = width => {
  * A change between two values that are one long word each, differing only at its end (a generated name, a key): the
  * word is set whole and cut at its line's end, so drawn whole the two would read alike.
  */
-globalThis.showLongWordChange = width => {
+globalThis.showLongWordChange = (width, kind) => {
   const word = 'q'.repeat(60)
+  const before = `${word}1`
+  const after = `${word}2`
+  const values = {before, after}
+  const lists = {before: [before], after: [after]}
+  const members = {members: {removed: [before], added: [after]}}
+  const sharedEndings = {members: {removed: [`a${before}`, `b${before}`], added: [`a${after}`, `b${after}`]}}
+  const props = {list: lists, members, 'shared-endings': sharedEndings}
   flushSync(() => {
     root.render(
       h(
@@ -222,7 +229,7 @@ globalThis.showLongWordChange = width => {
               children: h(Fact, {
                 label: 'value',
                 font: 'code',
-                children: h(ValueChange, {font: 'code', before: `${word}1`, after: `${word}2`}),
+                children: h(ValueChange, {font: 'code', ...(kind ? props[kind] : values)}),
               }),
             }),
           }),

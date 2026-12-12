@@ -210,6 +210,27 @@ test('a change inside one long word shows where the two values differ, though th
   }
 })
 
+for (const kind of ['list', 'members'] as const) {
+  test(`a change inside a long list member shows its differing suffix (${kind})`, async ({page: target}) => {
+    await target.setContent(await textCutPage())
+    await target.evaluate(input => globalThis.showLongWordChange(input.width, input.kind), {width: 180, kind})
+    const shown = await target.evaluate(() => globalThis.visiblePills())
+    expect(shown).toEqual([expect.stringMatching(/1$/u), expect.stringMatching(/2$/u)])
+  })
+}
+
+test('list members with the same excerpt retain the start that distinguishes them', async ({page: target}) => {
+  await target.setContent(await textCutPage())
+  await target.evaluate(() => globalThis.showLongWordChange(240, 'shared-endings'))
+  const shown = await target.evaluate(() => globalThis.visiblePills())
+  expect(shown).toEqual([
+    expect.stringMatching(/^a.*1$/u),
+    expect.stringMatching(/^b.*1$/u),
+    expect.stringMatching(/^a.*2$/u),
+    expect.stringMatching(/^b.*2$/u),
+  ])
+})
+
 /** Frames of the `frame-edges` measure's edge cases, added to the page, and what it reports of them. */
 async function unpaddedIn(target: Page, markup: string) {
   await target.setContent(await textCutPage())

@@ -94,15 +94,37 @@ function byCut(texts: Iterable<string>, cuts: ReadonlyMap<string, Cut>): string[
   return [...groups.values()]
 }
 
+/** A member's longest shared prefix is with one of its neighbours in lexical order. */
+function wholeMemberCuts(cuts: Map<string, Cut>): void {
+  const ordered = [...cuts.keys()].toSorted()
+  for (const [index, text] of ordered.entries()) {
+    const previous = ordered[index - 1] ?? ''
+    const next = ordered[index + 1] ?? ''
+    const nearest = sharedStart(text, previous) >= sharedStart(text, next) ? previous : next
+    cuts.set(text, wholeChange(nearest, text)[1])
+  }
+  // Different names can have the same ending. Keep the start when an excerpt alone would make them read alike.
+  for (const group of byCut(cuts.keys(), cuts)) {
+    if (group.length < 2) continue
+    for (const text of group) {
+      const side = cuts.get(text)
+      if (side?.excerpt && typeof side.shown === 'string') cuts.set(text, {...side, shown: `${text.slice(0, changeLead)}${side.shown}`})
+    }
+  }
+  for (const group of byCut(cuts.keys(), cuts)) if (group.length > 1) for (const text of group) cuts.set(text, {shown: text})
+}
+
 /**
- * Each member's text cut to `limit` as `cut` cuts it, except members whose cuts would read alike though they differ (a
- * long name changed only at its end): each of those is cut against the one it shares the longest start with
- * (`cutBoth`), so it shows where it differs from it, an excerpt where it starts past what they share; any that still
- * read alike are shown whole.
+ * With no explicit limit, members wrap and use the same change-centred excerpts as single values. With a limit,
+ * members whose cuts would read alike are cut against the one they share the longest start with (`cutBoth`).
+ * Members that still read alike are shown whole.
  */
 function memberCuts(texts: readonly string[], limit: number | false): Map<string, Cut> {
   const cuts = new Map(texts.map(text => [text, cut(text, limit)]))
-  if (limit === false) return cuts
+  if (limit === false) {
+    wholeMemberCuts(cuts)
+    return cuts
+  }
   for (const group of byCut(new Set(texts), cuts)) {
     if (group.length < 2) continue
     for (const text of group) {
