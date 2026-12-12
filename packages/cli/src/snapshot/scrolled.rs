@@ -30,9 +30,16 @@ fn script() -> String {
            .filter(box => box.clientWidth > 0 && box.scrollWidth - box.clientWidth > {OVERFLOW} \
              && ['auto', 'scroll'].includes(getComputedStyle(box).overflowX)) \
            .map(box => {{ \
-             const edge = box.getBoundingClientRect().left + box.clientWidth - box.scrollLeft; \
+             const bounds = box.getBoundingClientRect(); \
+             const scale = box.offsetWidth > 0 ? bounds.width / box.offsetWidth : 1; \
+             const left = bounds.left + box.clientLeft * scale; \
+             const right = left + box.clientWidth * scale; \
+             const tolerance = {OVERFLOW} * scale; \
              const headings = [...box.querySelectorAll('[role=\"columnheader\"], thead th')] \
-               .filter(heading => heading.getBoundingClientRect().right > edge + {OVERFLOW}) \
+               .filter(heading => {{ \
+                 const edges = heading.getBoundingClientRect(); \
+                 return edges.left < left - tolerance || edges.right > right + tolerance; \
+               }}) \
                .map(heading => heading.textContent.trim()).filter(Boolean); \
              return [box.scrollWidth - box.clientWidth, headings]; \
            }}))"
@@ -132,6 +139,77 @@ fn describe(scrolled: &Scrolled) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_probe_names_columns_outside_both_edges_of_the_scrolled_viewport() {
+        use crate::browser::{self, LaunchOptions, Pool, Sandbox, Transport};
+        use std::sync::{Arc, atomic::AtomicBool};
+        use std::time::Duration;
+
+        let executable = match browser::find(None) {
+            Ok(executable) => executable,
+            Err(error) => {
+                assert!(std::env::var_os("CI").is_none(), "{error}");
+                eprintln!("skipping: {error}");
+                return;
+            }
+        };
+        let pool = Pool::single_use();
+        let timeout = Duration::from_secs(60);
+        let mut browser = pool
+            .take(LaunchOptions {
+                executable: &executable,
+                transport: Transport::default(),
+                width: 800,
+                height: 600,
+                scale: 1.0,
+                sandbox: Sandbox::from_environment(),
+                startup: timeout,
+                cancel: Arc::new(AtomicBool::new(false)),
+            })
+            .unwrap();
+        let deadline = Instant::now() + timeout;
+        let page = browser.open_page(deadline).unwrap();
+        let session = page.session.clone();
+        let html = r#"<div id="box" style="width:200px;overflow-x:auto;border:5px solid;transform:scale(.75);transform-origin:left">
+          <div style="display:flex;width:400px">
+            <div role="columnheader" style="width:100px">A</div>
+            <div role="columnheader" style="width:100px">B</div>
+            <div role="columnheader" style="width:100px">C</div>
+            <div role="columnheader" style="width:100px">D</div>
+          </div>
+        </div>"#;
+        browser
+            .call(
+                "Runtime.evaluate",
+                json!({"expression": format!("document.body.innerHTML = {}", json!(html))}),
+                Some(&session),
+                deadline,
+            )
+            .unwrap();
+        for (offset, hidden) in [(0, ["C", "D"]), (100, ["A", "D"]), (200, ["A", "B"])] {
+            let expression = format!("document.getElementById('box').scrollLeft = {offset}; {}", script());
+            let response = browser
+                .call(
+                    "Runtime.evaluate",
+                    json!({"expression": expression, "returnByValue": true}),
+                    Some(&session),
+                    deadline,
+                )
+                .unwrap();
+            let mut found = Scrolled::default();
+            add(&mut found, &response["result"]["value"]);
+            assert_eq!(
+                found,
+                Scrolled {
+                    hidden: 200.0,
+                    columns: hidden.map(str::to_owned).to_vec()
+                },
+                "{offset}"
+            );
+        }
+        let _ = pool.give(browser, page);
+    }
 
     /// Each frame's boxes add their widest overflow and every hidden heading once, in order; what a frame couldn't
     /// say adds nothing.
