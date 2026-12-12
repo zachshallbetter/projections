@@ -489,12 +489,17 @@ fn a_register_model_call_keeps_the_list_even_when_it_names_no_model() {
     std::fs::create_dir_all(&directory).unwrap();
     std::fs::write(directory.join("main.go"), source("")).unwrap();
     let synced = extract(&directory, json!({}));
-    std::fs::write(directory.join("main.go"), source("func init() { RegisterModel(models...) }\n")).unwrap();
+    let interface = "var registry interface { RegisterModel(...any) }\n";
+    std::fs::write(directory.join("main.go"), source(interface)).unwrap();
+    let declared = extract(&directory, json!({}));
+    let call = format!("{interface}func init() {{ registry.RegisterModel(models...) }}\n");
+    std::fs::write(directory.join("main.go"), source(&call)).unwrap();
     let listed = extract(&directory, json!({}));
     std::fs::remove_dir_all(&directory).unwrap();
     // Without a list, the Sync declares its model.
     assert_eq!(labels(&synced, "table"), ["user"]);
     assert_eq!(entity(&synced, "table:user")["data"]["struct"], "userV2");
+    assert_eq!(entity(&declared, "table:user")["data"]["struct"], "userV2");
     // A list passed as a slice still makes the Sync a schema change; the call it can't read is reported.
     assert_eq!(listed["presence"], "present");
     assert_eq!(labels(&listed, "table"), Vec::<String>::new());

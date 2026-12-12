@@ -147,6 +147,10 @@ pub fn read(path: &str, source: &str) -> File {
                 }
                 at = declared_name(&tokens, at + 1);
             }
+            // Interface method signatures have the same token shape as calls.
+            Some("interface") if tokens.get(at + 1).is_some_and(|token| token.is('{')) => {
+                at = closing(&tokens, at + 1);
+            }
             Some(name) if is_call(&tokens, at) => {
                 if let Some((_, orm)) = REGISTRATIONS.iter().find(|(call, _)| *call == name) {
                     let models = registered(&tokens, at + 2, *orm, name == REGISTRY);
