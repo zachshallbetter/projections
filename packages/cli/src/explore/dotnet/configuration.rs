@@ -38,26 +38,26 @@ const TEXT_PLACEHOLDER: &str = "placeholder";
 /// Words that mark a key as an address, case-insensitively, at its end.
 const ADDRESS_WORDS: [&str; 5] = ["url", "uri", "endpoint", "address", "authority"];
 
-/// The placeholder `GetValue<T>` converts to each type it can read, by the type's name (nullable or not): text
+/// The placeholder `GetValue<T>` converts to each type it can read, by its C# alias or CLR name (nullable or not): text
 /// `ConfigurationBinder` parses as that type.
-const TYPED_PLACEHOLDERS: [(&str, &str); 17] = [
-    ("int", "0"),
-    ("long", "0"),
-    ("short", "0"),
-    ("byte", "0"),
-    ("uint", "0"),
-    ("ulong", "0"),
-    ("ushort", "0"),
-    ("double", "0"),
-    ("float", "0"),
-    ("decimal", "0"),
-    ("bool", "false"),
-    ("TimeSpan", "00:00:01"),
-    ("Guid", "00000000-0000-0000-0000-000000000000"),
-    ("Uri", ADDRESS_PLACEHOLDER),
-    ("DateTime", "2000-01-01"),
-    ("DateTimeOffset", "2000-01-01T00:00:00Z"),
-    ("string", ""),
+const TYPED_PLACEHOLDERS: [(&[&str], &str); 17] = [
+    (&["int", "Int32"], "0"),
+    (&["long", "Int64"], "0"),
+    (&["short", "Int16"], "0"),
+    (&["byte", "Byte"], "0"),
+    (&["uint", "UInt32"], "0"),
+    (&["ulong", "UInt64"], "0"),
+    (&["ushort", "UInt16"], "0"),
+    (&["double", "Double"], "0"),
+    (&["float", "Single"], "0"),
+    (&["decimal", "Decimal"], "0"),
+    (&["bool", "Boolean"], "false"),
+    (&["TimeSpan"], "00:00:01"),
+    (&["Guid"], "00000000-0000-0000-0000-000000000000"),
+    (&["Uri"], ADDRESS_PLACEHOLDER),
+    (&["DateTime"], "2000-01-01"),
+    (&["DateTimeOffset"], "2000-01-01T00:00:00Z"),
+    (&["string", "String"], ""),
 ];
 
 /// A required key, and the type a `GetValue<T>` reads it as.
@@ -189,8 +189,9 @@ fn placeholder(read: &Read) -> String {
     let typed = read
         .r#type
         .as_deref()
-        .map(|name| name.trim_end_matches('?').rsplit('.').next().unwrap_or(name));
-    if let Some((_, value)) = typed.and_then(|name| TYPED_PLACEHOLDERS.iter().find(|(type_name, _)| *type_name == name))
+        .map(|name| name.trim_end_matches('?').trim_end())
+        .map(|name| name.rsplit('.').next().unwrap_or(name));
+    if let Some((_, value)) = typed.and_then(|name| TYPED_PLACEHOLDERS.iter().find(|(type_names, _)| type_names.contains(&name)))
         && !value.is_empty()
     {
         return (*value).to_owned();

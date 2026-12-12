@@ -290,14 +290,17 @@ mod tests {
             ("src/WebApp/Tools/Seed.cs", "configuration.GetRequiredValue(\"SeedUrl\");"),
             (
                 "src/WebApp/Hosting.cs",
-                "var environment = builder.Configuration[\"environment\"] ?? throw new X();",
+                r#"var environment = builder.Configuration["environment"] ?? throw new X();
+var retries = builder.Configuration.GetValue<System.Int32?>("Retries") ?? throw new X();
+var enabled = builder.Configuration.GetValue<global::System.Boolean ?>("Enabled") ?? throw new X();
+var ratio = builder.Configuration.GetValue<Single?>("Ratio") ?? throw new X();"#,
             ),
         ]);
         let matched = vec![("**/Program.cs", &files[1])];
         let di = candidates(root.path(), &descriptor("dotnet-di"), &matched, &files, &[]).unwrap();
         assert_eq!(
             di[0]["definition"]["inputs"]["appConfiguration"],
-            json!({"CallBackUrl": "http://localhost", "IdentityUrl": "http://localhost"})
+            json!({"CallBackUrl": "http://localhost", "IdentityUrl": "http://localhost", "Retries": "0", "Enabled": "false", "Ratio": "0"})
         );
     }
 
