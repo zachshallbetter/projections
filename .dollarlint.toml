@@ -55,6 +55,9 @@ exclude = [
   "packages/comparators/rules/language.json",
   "packages/schemas/fixtures/data-rules.json",
   "packages/schemas/fixtures/verifications.json",
+  # One view as both agent adapters read it, the shared input of packages/cli/src/tools/replay.rs and the VS Code
+  # extension's agent-views test, which check every field of it.
+  "packages/cli/tests/fixtures/agent-views.json",
   # The polyglot example's sample application data, in the example's own format.
   "examples/polyglot/services.json",
 ]
