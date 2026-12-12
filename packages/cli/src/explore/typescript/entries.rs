@@ -39,12 +39,39 @@ pub(super) fn owns(keys: &[(String, bool)], export: &Export, subpath: &str) -> b
     manifest::patterns::subpath_key(keys.iter().map(|(key, _)| key.as_str()), subpath) == Some(export.subpath.as_str())
 }
 
-/// The keys the manifest excludes with `null` under pattern export `export` (`./types/internal/*` beside `./types/*`),
-/// labelled with its conditions: what `inputs.entrypoints` maps to `null` beside the pattern, as the manifest does.
-pub(super) fn exclusions(keys: &[(String, bool)], export: &Export) -> Vec<String> {
+/// Whether a non-API export takes at least one subpath from a written wildcard. For two patterns, the longer compatible
+/// prefix and suffix give a sample in their overlap; ask the same resolver which key wins that sample.
+fn masks(pattern: &str, key: &str) -> bool {
+    let Some((key_head, key_tail)) = key.split_once('*') else {
+        return manifest::patterns::subpath_key([pattern], key).is_some();
+    };
+    let Some((head, tail)) = pattern.split_once('*') else {
+        return false;
+    };
+    let head = if head.starts_with(key_head) {
+        head
+    } else if key_head.starts_with(head) {
+        key_head
+    } else {
+        return false;
+    };
+    let tail = if tail.ends_with(key_tail) {
+        tail
+    } else if key_tail.ends_with(tail) {
+        key_tail
+    } else {
+        return false;
+    };
+    let sample = format!("{head}match{tail}");
+    manifest::patterns::subpath_key([pattern, key], &sample) == Some(key)
+}
+
+/// The non-API keys that mask the written pattern, carried as `null` in `inputs.entrypoints` and labelled with the
+/// pattern's conditions. This includes data and style exports, which have no TypeScript entry to write.
+pub(super) fn exclusions(keys: &[&str], export: &Export) -> Vec<String> {
     keys.iter()
-        .filter(|(key, excluded)| *excluded && manifest::patterns::subpath_key([export.subpath.as_str()], key).is_some())
-        .map(|(key, _)| label(key, &export.conditions))
+        .filter(|key| masks(&export.subpath, key))
+        .map(|key| label(key, &export.conditions))
         .collect()
 }
 

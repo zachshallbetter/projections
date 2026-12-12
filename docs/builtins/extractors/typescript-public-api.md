@@ -317,8 +317,9 @@ definition that mirrors a package's patterns can mirror its exclusions too:
 A `null` names no source, so it adds no entry point, and `inputs.entrypoints`
 must still name at least one source path. Keys match as written, so to exclude a
 labelled subpath such as `./internal/* (node)`, map that label to `null`. When
-explore proposes a pattern entry point, it also writes the manifest's `null`
-keys under that pattern.
+Explore proposes a pattern entry point, it writes an exclusion for any
+overlapping `null` key that takes precedence. It also excludes subpaths owned by
+data or style exports so they stay out of the proposed TypeScript API.
 
 ## Options
 

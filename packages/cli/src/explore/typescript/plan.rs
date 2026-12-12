@@ -502,9 +502,14 @@ fn planned(
         for (label, file) in labelled(fixed).into_iter().chain(if faithful { compact } else { concrete }) {
             entrypoints.entry(label).or_insert_with(|| json!(file));
         }
-        // A written pattern would reach what the manifest excludes with `null` under it (`./types/internal/*` beside
-        // `./types/*`), so each such exclusion is written too, labelled as the pattern is.
-        for label in written.into_iter().flat_map(|export| entries::exclusions(&keys, export)) {
+        // The explicit map must keep the exports that take subpaths from a written pattern, even when those exports
+        // have no TypeScript source. Otherwise the pattern expands into those paths again when the proposal runs.
+        let excluded: Vec<&str> = keys
+            .iter()
+            .filter(|(key, null)| *null || !package.exports.iter().any(|export| export.subpath == *key))
+            .map(|(key, _)| key.as_str())
+            .collect();
+        for label in written.into_iter().flat_map(|export| entries::exclusions(&excluded, export)) {
             entrypoints.entry(label).or_insert(Value::Null);
         }
         inputs["entrypoints"] = Value::Object(entrypoints);

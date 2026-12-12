@@ -398,6 +398,26 @@ fn proposals_name_entry_points_the_extractor_would_not_find_by_itself() {
 }
 
 #[test]
+fn a_compact_proposal_keeps_data_exports_and_overlapping_null_patterns_out_of_the_api() {
+    let (root, files) = repository(&[
+        (
+            "p/package.json",
+            r#"{"name":"p","exports":{"./types/*.js":"./src/*.js","./types/private.js":"./metadata.json","./types/internal/*":null,"./unrelated/*":null}}"#,
+        ),
+        ("p/tsconfig.json", r#"{"include":["src"]}"#),
+        ("p/metadata.json", r#"{"data":true}"#),
+        ("p/src/public.ts", "export const api = 1;"),
+        ("p/src/private.ts", "export const hidden = 1;"),
+        ("p/src/internal/secret.ts", "export const secret = 1;"),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({"./types/*.js":"p/src/*.ts", "./types/private.js":null, "./types/internal/*":null})
+    );
+}
+
+#[test]
 fn a_pattern_proposal_keeps_what_the_manifest_excludes_with_null_out() {
     let src = r#"{"include": ["src"]}"#;
     let (root, files) = repository(&[
